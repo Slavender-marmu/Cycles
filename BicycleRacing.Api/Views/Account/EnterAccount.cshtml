@@ -10,7 +10,8 @@
             <div class="account-form">
             <h2 id="signup-heading">Create an account</h2>
 
-            <form asp-controller="Account" asp-action="EnterAccount" method="post">
+            <form id="signup-form" data-account-form asp-controller="Account" asp-action="EnterAccount" method="post"
+                  data-validation-url="@Url.Action("ValidateSignupField", "Account")">
                 <input type="hidden" name="form" value="signup" />
                 <input asp-for="ReturnUrl" type="hidden" />
                 <div class="account-errors text-danger" role="alert">
@@ -18,18 +19,25 @@
                 </div>
 
                 <div class="mb-3">
+                    <label asp-for="Signup.Username" class="form-label"></label>
+                    <input asp-for="Signup.Username" data-remote-validation class="form-control" autocomplete="username" maxlength="32" aria-describedby="username-help" />
+                    <div id="username-help" class="form-text">Up to 32 Latin letters, numbers, or underscores.</div>
+                    <span asp-validation-for="Signup.Username" class="text-danger"></span>
+                </div>
+                <div class="mb-3">
                     <label asp-for="Signup.Email" class="form-label"></label>
-                    <input asp-for="Signup.Email" class="form-control" autocomplete="email" />
+                    <input asp-for="Signup.Email" data-remote-validation class="form-control" autocomplete="email" />
                     <span asp-validation-for="Signup.Email" class="text-danger"></span>
                 </div>
                 <div class="mb-3">
                     <label asp-for="Signup.Password" class="form-label"></label>
-                    <input asp-for="Signup.Password" class="form-control" autocomplete="new-password" />
+                    <input asp-for="Signup.Password" data-remote-validation class="form-control" autocomplete="new-password" aria-describedby="password-help" />
+                    <partial name="_PasswordRequirements" />
                     <span asp-validation-for="Signup.Password" class="text-danger"></span>
                 </div>
                 <div class="mb-4">
                     <label asp-for="Signup.ConfirmPassword" class="form-label"></label>
-                    <input asp-for="Signup.ConfirmPassword" class="form-control" autocomplete="new-password" />
+                    <input asp-for="Signup.ConfirmPassword" data-remote-validation data-compare-field="Signup.Password" class="form-control" autocomplete="new-password" />
                     <span asp-validation-for="Signup.ConfirmPassword" class="text-danger"></span>
                 </div>
                 <button type="submit" class="btn account-submit account-submit-signup">Sign up</button>
@@ -75,4 +83,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/account-forms.js" asp-append-version="true"></script>
 }

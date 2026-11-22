@@ -11,16 +11,11 @@ public class FriendshipService(ApplicationDbContext database)
         var (user, friend) = await GetUsersAsync(userId, friendId, cancellationToken);
 
         if (!user.Friends.Contains(friend))
-        {
             user.Friends.Add(friend);
-        }
 
         if (!friend.Friends.Contains(user))
-        {
             friend.Friends.Add(user);
-        }
 
-        // Both directions are persisted together by EF Core's SaveChanges transaction.
         await database.SaveChangesAsync(cancellationToken);
     }
 

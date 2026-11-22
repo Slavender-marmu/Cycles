@@ -1,0 +1,18 @@
+@model BicycleRacing.Api.Models.ProfileViewModel
+
+<article class="profile-page" aria-label="Your profile">
+    <div class="profile-banner">
+        <img data-profile-image="banner" src="@Model.BannerUrl" alt="Profile banner" hidden="@(Model.BannerUrl is null)" />
+    </div>
+    <div class="profile-details">
+        <div class="profile-avatar-row">
+            <div class="profile-avatar">
+                <img data-profile-image="avatar" src="@Model.AvatarUrl" alt="Your profile picture" hidden="@(Model.AvatarUrl is null)" />
+                <span data-profile-initial hidden="@(Model.AvatarUrl is not null)" aria-hidden="true">@Model.Initial</span>
+            </div>
+        </div>
+        <h1 class="account-panel-title profile-name" data-profile-name tabindex="-1">@Model.Name</h1>
+        <p class="profile-handle" data-profile-handle>@@@Model.Username</p>
+        <p class="profile-bio @(string.IsNullOrWhiteSpace(Model.Bio) ? "is-empty" : "")" data-profile-bio>@(string.IsNullOrWhiteSpace(Model.Bio) ? "Add a bio to tell people a little about yourself." : Model.Bio)</p>
+    </div>
+</article>

@@ -1,0 +1,78 @@
+.settings-layout {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1.5rem, 4vw, 4rem);
+    margin-top: 1.5rem;
+}
+
+.settings-sidebar {
+    position: sticky;
+    top: 1.5rem;
+    max-height: calc(100svh - 3rem);
+    overflow-y: auto;
+}
+
+.settings-content {
+    min-width: 0;
+}
+
+.settings-section {
+    padding: 2rem 0;
+    scroll-margin-top: 1.5rem;
+}
+
+.settings-section:first-of-type {
+    padding-top: 0;
+}
+
+.settings-section + .settings-section {
+    border-top: 1px solid #d5dfd9;
+}
+
+.settings-section h2 {
+    font-size: 1.35rem;
+    margin-bottom: 1rem;
+}
+
+.settings-section > form {
+    max-width: 480px;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: center;
+}
+
+.settings-nav .nav-link {
+    color: #24583f;
+}
+
+.settings-nav .nav-link.active {
+    color: #fff;
+    background-color: #24583f;
+}
+
+.settings-section .input-validation-error {
+    border-color: #b02a37;
+}
+
+@media (max-width: 767px) {
+    .settings-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    .settings-sidebar {
+        position: static;
+        max-height: none;
+    }
+
+    .settings-nav {
+        flex-direction: row !important;
+        flex-wrap: wrap;
+        gap: .25rem;
+    }
+}

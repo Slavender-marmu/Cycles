@@ -1,0 +1,54 @@
+@model BicycleRacing.Api.Areas.Identity.Pages.Account.Manage.IndexModel
+
+<form method="post" enctype="multipart/form-data" asp-page-handler="Customization" class="customization-form" data-account-form data-validation-url="@Url.Page("Index", "Validate")">
+    <div class="text-danger" role="alert" data-form-error></div>
+    <section id="display-name" class="settings-section" aria-labelledby="display-name-heading">
+        <h2 id="display-name-heading">Display name</h2>
+        <div class="mb-3">
+            <label asp-for="Customization.DisplayName" class="form-label"></label>
+            <input asp-for="Customization.DisplayName" data-remote-validation class="form-control" autocomplete="nickname" maxlength="80" aria-describedby="display-name-help" />
+            <div id="display-name-help" class="form-text">Optional. Up to 80 printable ASCII characters. Others can use the same name.</div>
+            <span asp-validation-for="Customization.DisplayName" class="text-danger"></span>
+        </div>
+    </section>
+    <section id="bio" class="settings-section" aria-labelledby="bio-heading">
+        <h2 id="bio-heading">Bio</h2>
+        <label asp-for="Customization.Bio" class="form-label"></label>
+        <textarea asp-for="Customization.Bio" data-remote-validation class="form-control" rows="4" maxlength="160" aria-describedby="bio-help"></textarea>
+        <div id="bio-help" class="form-text">A few words about yourself. Up to 160 characters.</div>
+        <span asp-validation-for="Customization.Bio" class="text-danger"></span>
+    </section>
+    <section id="profile-picture" class="settings-section" aria-labelledby="profile-picture-heading">
+        <h2 id="profile-picture-heading">Profile picture</h2>
+        <div class="image-editor-preview avatar-editor-preview">
+            <img src="@Model.ProfileView.AvatarUrl" data-image-preview="avatar" alt="Profile picture preview" hidden="@(Model.ProfileView.AvatarUrl is null)" />
+            <span data-image-placeholder="avatar" hidden="@(Model.ProfileView.AvatarUrl is not null)" aria-hidden="true">@Model.ProfileView.Initial</span>
+        </div>
+        <label asp-for="Customization.ProfilePicture" class="form-label"></label>
+        <input asp-for="Customization.ProfilePicture" type="file" accept="image/png,image/jpeg,image/webp" class="form-control" data-profile-upload="avatar" aria-describedby="avatar-help" />
+        <div id="avatar-help" class="form-text">PNG, JPEG, or WebP, up to 4 MB. A square image works best.</div>
+        <span asp-validation-for="Customization.ProfilePicture" class="text-danger"></span>
+        <div class="form-check mt-3">
+            <input asp-for="Customization.RemoveProfilePicture" class="form-check-input" data-profile-remove="avatar" />
+            <label asp-for="Customization.RemoveProfilePicture" class="form-check-label">Remove profile picture</label>
+        </div>
+    </section>
+    <section id="banner-image" class="settings-section" aria-labelledby="banner-image-heading">
+        <h2 id="banner-image-heading">Banner image</h2>
+        <div class="image-editor-preview banner-editor-preview">
+            <img src="@Model.ProfileView.BannerUrl" data-image-preview="banner" alt="Banner preview" hidden="@(Model.ProfileView.BannerUrl is null)" />
+        </div>
+        <label asp-for="Customization.BannerImage" class="form-label"></label>
+        <input asp-for="Customization.BannerImage" type="file" accept="image/png,image/jpeg,image/webp" class="form-control" data-profile-upload="banner" aria-describedby="banner-help" />
+        <div id="banner-help" class="form-text">PNG, JPEG, or WebP, up to 4 MB. A wide image works best (about 3:1).</div>
+        <span asp-validation-for="Customization.BannerImage" class="text-danger"></span>
+        <div class="form-check mt-3">
+            <input asp-for="Customization.RemoveBannerImage" class="form-check-input" data-profile-remove="banner" />
+            <label asp-for="Customization.RemoveBannerImage" class="form-check-label">Remove banner image</label>
+        </div>
+    </section>
+    <div class="customization-save">
+        <p class="text-success" role="status" data-form-status></p>
+        <button type="submit" class="btn btn-primary">Save customization</button>
+    </div>
+</form>

@@ -1,0 +1,9 @@
+@page
+@model BicycleRacing.Api.Areas.Identity.Pages.Account.ConfirmEmailChangeModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    ViewData["Title"] = "Confirm email change";
+}
+<h1>@ViewData["Title"]</h1>
+<p role="status">@Model.StatusMessage</p>
+<a asp-page="/Account/Manage/Index" asp-fragment="email">Return to account settings</a>

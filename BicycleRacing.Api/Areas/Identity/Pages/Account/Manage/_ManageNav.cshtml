@@ -1,0 +1,16 @@
+@inject Microsoft.AspNetCore.Identity.SignInManager<User> SignInManager
+<nav class="nav nav-pills flex-column settings-nav">
+    @if (ViewData["AccountWorkspace"] is not true)
+    {
+        <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="display-name">Customization</a>
+    }
+    <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="profile">Profile</a>
+    <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="email">Email</a>
+    <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="password">Password</a>
+    @if (ViewData["HasExternalLogins"] as bool? == true || (await SignInManager.GetExternalAuthenticationSchemesAsync()).Any())
+    {
+        <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="external-logins">External logins</a>
+    }
+    <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="two-factor">Two-factor authentication</a>
+    <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="personal-data">Personal data</a>
+</nav>

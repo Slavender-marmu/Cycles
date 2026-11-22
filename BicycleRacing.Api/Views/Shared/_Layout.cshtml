@@ -9,7 +9,9 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/BicycleRacing.Api.styles.css" asp-append-version="true" />
 </head>
-<body>
+<body class="@(ViewData["FullScreen"] is true ? "fullscreen-page" : null)">
+    @if (ViewData["FullScreen"] is not true)
+    {
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
@@ -32,17 +34,21 @@
             </div>
         </nav>
     </header>
-    <div class="@(ViewData["FullWidth"] is true ? "container-fluid" : "container")">
-        <main role="main" class="pb-3">
+    }
+    <div class="@(ViewData["FullScreen"] is true ? "fullscreen-container" : ViewData["FullWidth"] is true ? "container-fluid" : "container")">
+        <main role="main" class="@(ViewData["FullScreen"] is true ? null : "pb-3")">
             @RenderBody()
         </main>
     </div>
 
+    @if (ViewData["FullScreen"] is not true)
+    {
     <footer class="border-top footer text-muted">
         <div class="container">
             &copy; 2026 - Dip_Dip - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+    }
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

@@ -1,0 +1,78 @@
+@page
+@model BicycleRacing.Api.Areas.Identity.Pages.Account.Manage.IndexModel
+@{
+    Layout = "_AccountWorkspaceLayout";
+    ViewData["Title"] = "Your profile";
+    ViewData["AccountWorkspace"] = true;
+}
+
+<div class="account-workspace-shell">
+    <div class="account-workspace" data-account-workspace>
+        <header class="account-toolbar">
+            <a class="account-home" asp-area="" asp-controller="Home" asp-action="Index" aria-label="Back to home">&larr; <span>Dip Dip</span></a>
+            <span class="account-toolbar-title" data-workspace-title>Your profile</span>
+            <partial name="_LoginPartial" />
+        </header>
+        @if (!string.IsNullOrEmpty(Model.StatusMessage))
+        {
+            <p class="alert alert-success account-notice" role="status">@Model.StatusMessage</p>
+        }
+
+        <section id="profile-view" class="account-layer account-overview" data-account-panel="overview" aria-label="Your profile">
+            <partial name="_ProfilePanel" model="Model.ProfileView" />
+        </section>
+        <section id="customization-panel" class="account-layer account-customization" data-account-panel="customization" aria-labelledby="customization-title">
+            <div class="account-panel-content">
+                <p class="account-eyebrow">Your identity</p>
+                <h1 id="customization-title" class="account-panel-title" tabindex="-1">Customization</h1>
+                <p class="text-muted">A little more you. Edit how your profile looks.</p>
+                <div class="settings-layout">
+                    <aside class="settings-sidebar" aria-label="Customization sections">
+                        <nav class="nav nav-pills flex-column settings-nav">
+                            <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="display-name">Display name</a>
+                            <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="bio">Bio</a>
+                            <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="profile-picture">Profile picture</a>
+                            <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="banner-image">Banner image</a>
+                        </nav>
+                    </aside>
+                    <div class="settings-content">
+                        <partial name="_CustomizationPanel" model="Model" />
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section id="options-panel" class="account-layer account-options" data-account-panel="options" aria-labelledby="options-title">
+            <div class="account-panel-content">
+                <p class="account-eyebrow">Account essentials</p>
+                <h1 id="options-title" class="account-panel-title" tabindex="-1">Options</h1>
+                <p class="text-muted">Manage your account details and security.</p>
+                <div class="settings-layout">
+                    <aside class="settings-sidebar" aria-label="Account options sections">
+                        <partial name="_ManageNav" />
+                    </aside>
+                    <div class="settings-content">
+                        <partial name="_OptionsPanel" model="Model" />
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <button type="button" class="account-rail account-rail-customization" data-account-open="customization" aria-controls="customization-panel" aria-label="Open customization">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15Z" /></svg>
+            <span>Customization</span>
+        </button>
+        <button type="button" class="account-rail account-rail-profile" data-account-open="overview" aria-controls="profile-view" aria-label="View profile" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg>
+            <span>View profile</span>
+        </button>
+        <button type="button" class="account-rail account-rail-options" data-account-open="options" aria-controls="options-panel" aria-label="Open options">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3Z" /><circle cx="12" cy="12" r="3" /></svg>
+            <span>Options</span>
+        </button>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/account-forms.js" asp-append-version="true"></script>
+}

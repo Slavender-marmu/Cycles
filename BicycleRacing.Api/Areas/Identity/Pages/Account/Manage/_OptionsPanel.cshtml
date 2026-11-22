@@ -1,0 +1,138 @@
+@model BicycleRacing.Api.Areas.Identity.Pages.Account.Manage.IndexModel
+<section id="profile" class="settings-section" aria-labelledby="profile-heading">
+    <h2 id="profile-heading">Profile</h2>
+    <form method="post" asp-page-handler="Profile" data-account-form data-validation-url="@Url.Page("Index", "Validate")">
+        <div class="text-danger" role="alert" data-form-error></div>
+        <p class="text-success" role="status" data-form-status></p>
+        <div class="mb-3">
+            <label asp-for="Profile.Username" class="form-label"></label>
+            <input asp-for="Profile.Username" data-remote-validation class="form-control" autocomplete="username" maxlength="32" aria-describedby="username-help" />
+            <div id="username-help" class="form-text">Up to 32 Latin letters, numbers, or underscores. Your username must be unique.</div>
+            <span asp-validation-for="Profile.Username" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Profile.PhoneNumber" class="form-label"></label>
+            <input asp-for="Profile.PhoneNumber" data-remote-validation class="form-control" autocomplete="tel" />
+            <span asp-validation-for="Profile.PhoneNumber" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Save profile</button>
+    </form>
+</section>
+
+<section id="email" class="settings-section" aria-labelledby="email-heading">
+    <h2 id="email-heading">Email</h2>
+    <p>Current email: <strong>@Model.CurrentEmail</strong> (@(Model.EmailConfirmed ? "verified" : "unverified"))</p>
+    <form method="post" asp-page-handler="Email" data-account-form data-validation-url="@Url.Page("Index", "Validate")">
+        <div class="text-danger" role="alert" data-form-error></div>
+        <p class="text-success" role="status" data-form-status></p>
+        <div class="mb-3">
+            <label asp-for="Email.NewEmail" class="form-label"></label>
+            <input asp-for="Email.NewEmail" data-remote-validation class="form-control" autocomplete="email" />
+            <span asp-validation-for="Email.NewEmail" class="text-danger"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Change email</button>
+    </form>
+    @if (!Model.EmailConfirmed)
+    {
+        <form method="post" asp-page-handler="SendVerification" class="mt-3" data-account-form>
+            <div class="text-danger" role="alert" data-form-error></div>
+            <p class="text-success" role="status" data-form-status></p>
+            <button type="submit" class="btn btn-outline-primary">Send verification email</button>
+        </form>
+    }
+</section>
+
+<section id="password" class="settings-section" aria-labelledby="password-heading">
+    <h2 id="password-heading">Password</h2>
+    @if (Model.HasPassword)
+    {
+        <form method="post" asp-page-handler="Password" data-account-form data-validation-url="@Url.Page("Index", "Validate")" data-clear-on-save>
+            <div class="text-danger" role="alert" data-form-error></div>
+            <p class="text-success" role="status" data-form-status></p>
+            <div class="mb-3">
+                <label asp-for="Password.CurrentPassword" class="form-label"></label>
+                <input asp-for="Password.CurrentPassword" data-remote-validation class="form-control" autocomplete="current-password" />
+                <span asp-validation-for="Password.CurrentPassword" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password.NewPassword" class="form-label"></label>
+                <input asp-for="Password.NewPassword" data-remote-validation class="form-control" autocomplete="new-password" aria-describedby="password-help" />
+                <partial name="_PasswordRequirements" />
+                <span asp-validation-for="Password.NewPassword" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password.ConfirmPassword" class="form-label"></label>
+                <input asp-for="Password.ConfirmPassword" data-remote-validation data-compare-field="Password.NewPassword" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="Password.ConfirmPassword" class="text-danger"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Change password</button>
+        </form>
+    }
+    else
+    {
+        <a asp-page="./SetPassword" class="btn btn-primary">Set a password</a>
+    }
+</section>
+
+@if (Model.HasExternalProviders || Model.ExternalLogins.Count > 0)
+{
+    <section id="external-logins" class="settings-section" aria-labelledby="external-logins-heading">
+        <h2 id="external-logins-heading">External logins</h2>
+        @if (Model.ExternalLogins.Count > 0)
+        {
+            <ul>
+                @foreach (var login in Model.ExternalLogins)
+                {
+                    <li>@login.ProviderDisplayName</li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p>No accounts connected.</p>
+        }
+        <a asp-page="./ExternalLogins" class="btn btn-outline-primary">Manage connected accounts</a>
+    </section>
+}
+
+<section id="two-factor" class="settings-section" aria-labelledby="two-factor-heading">
+    <h2 id="two-factor-heading">Two-factor authentication</h2>
+    @if (Model.TwoFactorEnabled)
+    {
+        <p>Two-factor authentication is enabled. You have @Model.RecoveryCodesLeft recovery codes remaining.</p>
+        <div class="settings-actions">
+            <a asp-page="./EnableAuthenticator" class="btn btn-outline-primary">Manage authenticator</a>
+            <a asp-page="./GenerateRecoveryCodes" class="btn btn-outline-primary">Generate recovery codes</a>
+            <a asp-page="./Disable2fa" class="btn btn-outline-danger">Disable two-factor authentication</a>
+        </div>
+    }
+    else
+    {
+        <p>Add an extra step to protect your account when you log in.</p>
+        <a asp-page="./EnableAuthenticator" class="btn btn-primary">Set up authenticator</a>
+    }
+    @if (Model.HasAuthenticator)
+    {
+        <p class="mt-3"><a asp-page="./ResetAuthenticator">Reset authenticator</a></p>
+    }
+    @if (Model.IsBrowserRemembered)
+    {
+        <form method="post" asp-page-handler="ForgetBrowser" class="mt-3" data-account-form>
+            <div class="text-danger" role="alert" data-form-error></div>
+            <p class="text-success" role="status" data-form-status></p>
+            <button type="submit" class="btn btn-outline-primary">Forget this browser</button>
+        </form>
+    }
+</section>
+
+<section id="personal-data" class="settings-section" aria-labelledby="personal-data-heading">
+    <h2 id="personal-data-heading">Personal data</h2>
+    <p>Download your account data or permanently delete your account.</p>
+    <div class="settings-actions">
+        <form method="post" asp-page="./DownloadPersonalData">
+            <button type="submit" class="btn btn-outline-primary">Download personal data</button>
+        </form>
+        <a asp-page="./DeletePersonalData" class="btn btn-outline-danger">Delete account</a>
+    </div>
+</section>
+

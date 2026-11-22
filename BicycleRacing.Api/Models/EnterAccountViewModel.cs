@@ -9,7 +9,7 @@ public class EnterAccountViewModel
     public LoginInputModel Login { get; set; } = new();
 }
 
-public class SignupInputModel
+public class SignupInputModel : UsernameInputModel
 {
     [Required, EmailAddress]
     [Display(Name = "Email address")]

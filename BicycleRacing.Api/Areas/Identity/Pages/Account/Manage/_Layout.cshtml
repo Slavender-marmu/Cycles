@@ -1,0 +1,17 @@
+@{
+    Layout = "/Views/Shared/_Layout.cshtml";
+}
+<link rel="stylesheet" href="~/css/account-settings.css" asp-append-version="true" />
+<h1>Account settings</h1>
+<div class="settings-layout">
+    <aside class="settings-sidebar" aria-label="Account settings sections">
+        <partial name="_ManageNav" />
+    </aside>
+    <div class="settings-content">
+        @RenderBody()
+    </div>
+</div>
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/account-settings.js" asp-append-version="true"></script>
+}

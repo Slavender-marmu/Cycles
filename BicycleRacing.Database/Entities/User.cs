@@ -1,9 +1,16 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 
 namespace BicycleRacing.Database.Entities;
 
 public class User : IdentityUser
 {
+    [PersonalData, MaxLength(80)]
+    public string? DisplayName { get; set; }
+
+    [PersonalData, MaxLength(160)]
+    public string? Bio { get; set; }
+
     public ICollection<Race> Races { get; set; } = [];
 
     public ICollection<Race> OrganizedRaces { get; set; } = [];

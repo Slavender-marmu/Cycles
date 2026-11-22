@@ -10,9 +10,17 @@ namespace BicycleRacing.Database
 
         public DbSet<Score> Scores => Set<Score>();
 
+        public DbSet<ProfileImage> ProfileImages => Set<ProfileImage>();
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+
+            builder.Entity<User>().Property(user => user.DisplayName).IsUnicode(false);
+
+            builder.Entity<ProfileImage>().HasIndex(image => new { image.UserId, image.Kind }).IsUnique();
+            builder.Entity<ProfileImage>().HasOne<User>().WithMany()
+                .HasForeignKey(image => image.UserId).OnDelete(DeleteBehavior.Cascade);
 
             builder.Entity<Race>()
                 .HasMany(race => race.Participants)

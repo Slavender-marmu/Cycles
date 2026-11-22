@@ -1,0 +1,14 @@
+@{
+    Layout = "/Views/Shared/_Layout.cshtml";
+    ViewData["FullWidth"] = true;
+    ViewData["FullScreen"] = true;
+}
+<link rel="stylesheet" href="~/css/account-settings.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/account-workspace.css" asp-append-version="true" />
+@RenderBody()
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/account-settings.js" asp-append-version="true"></script>
+    <script src="~/js/account-workspace.js" asp-append-version="true"></script>
+    <script src="~/js/account-profile.js" asp-append-version="true"></script>
+}
