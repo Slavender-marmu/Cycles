@@ -125,7 +125,7 @@ public partial class EnterAccountTests
         using var client = await SignedInSettingsClientAsync(app);
         var response = await SubmitSettingsAsync(client, "Customization", new() { ["Customization.Bio"] = new string('b', 161) });
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
-        var oversized = new byte[ProfileImageService.MaxImageBytes + 1];
+        var oversized = new byte[4 * 1024 * 1024 + 1];
         ProfilePng.CopyTo(oversized, 0);
         response = await UploadCustomizationAsync(client, new(), ("Customization.ProfilePicture", oversized));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);

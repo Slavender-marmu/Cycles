@@ -1,0 +1,21 @@
+@model IReadOnlyList<RacePreviewViewModel>
+
+<section class="draft-races mt-5" aria-labelledby="draft-races-heading">
+    <h2 id="draft-races-heading">Your draft races</h2>
+    @if (Model.Count == 0)
+    {
+        <p class="text-muted">You have no draft races yet.</p>
+    }
+    else
+    {
+        <ul class="list-group">
+            @foreach (var race in Model)
+            {
+                <li class="list-group-item">
+                    <a asp-controller="Race" asp-action="Preview" asp-route-id="@race.Id">@race.Name</a>
+                    <span class="badge bg-secondary ms-2">Draft</span>
+                </li>
+            }
+        </ul>
+    }
+</section>

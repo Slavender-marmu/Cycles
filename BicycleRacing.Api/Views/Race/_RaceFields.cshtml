@@ -1,0 +1,66 @@
+@model RaceInputModel
+@using BicycleRacing.Database.Enums
+
+<fieldset class="race-details mb-4">
+    <legend>Race details</legend>
+    <div class="mb-3">
+        <label asp-for="BannerImage" class="form-label"></label>
+        <div class="race-banner-upload-preview mb-3" hidden data-race-banner-preview>
+            <img alt="Selected race banner" class="img-fluid rounded" />
+        </div>
+        <input asp-for="BannerImage" type="file" accept="image/png,image/jpeg,image/webp" class="form-control" aria-describedby="race-banner-help" data-race-banner-upload />
+        <p id="race-banner-help" class="form-text">PNG, JPEG, or WebP, up to 4 MB. A wide image works best. Leave blank to use the default banner.</p>
+        <span asp-validation-for="BannerImage" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Category" class="form-label"></label>
+        <select asp-for="Category" asp-items="Html.GetEnumSelectList<RaceCategory>()" class="form-select"></select>
+        <span asp-validation-for="Category" class="text-danger"></span>
+    </div>
+</fieldset>
+
+<fieldset class="race-descriptions mb-4">
+    <legend>About the race</legend>
+    <div class="mb-3">
+        <label asp-for="WhatDescription" class="form-label"></label>
+        <textarea asp-for="WhatDescription" class="form-control" rows="4" placeholder="What is this race about? Give a general overview."></textarea>
+        <span asp-validation-for="WhatDescription" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="WhoDescription" class="form-label"></label>
+        <textarea asp-for="WhoDescription" class="form-control" rows="4" placeholder="Who should take part? Describe the skill level and equipment riders will need."></textarea>
+        <span asp-validation-for="WhoDescription" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="WhereDescription" class="form-label"></label>
+        <textarea asp-for="WhereDescription" class="form-control" rows="4" placeholder="Where will the race take place? Include meeting points and the route."></textarea>
+        <span asp-validation-for="WhereDescription" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="WhenDescription" class="form-label"></label>
+        <textarea asp-for="WhenDescription" class="form-control" rows="4" placeholder="When is the race? Include dates and exact meeting times."></textarea>
+        <span asp-validation-for="WhenDescription" class="text-danger"></span>
+    </div>
+</fieldset>
+
+<fieldset class="race-schedule mb-4">
+    <legend>Schedule</legend>
+    <p id="race-time-help" class="text-muted">Enter all times in UTC. The end date is optional.</p>
+    <div class="row">
+        <div class="col-md-6 mb-3">
+            <label asp-for="StartDate" class="form-label"></label>
+            <input asp-for="StartDate" type="datetime-local" class="form-control" aria-describedby="race-time-help" />
+            <span asp-validation-for="StartDate" class="text-danger"></span>
+        </div>
+        <div class="col-md-6 mb-3">
+            <label asp-for="EndDate" class="form-label"></label>
+            <input asp-for="EndDate" type="datetime-local" class="form-control" aria-describedby="race-time-help" />
+            <span asp-validation-for="EndDate" class="text-danger"></span>
+        </div>
+    </div>
+</fieldset>

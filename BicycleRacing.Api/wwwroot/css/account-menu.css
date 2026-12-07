@@ -1,0 +1,150 @@
+:root {
+    --account-profile-color: #56616b;
+    --account-profile-background: #f8f9fb;
+    --account-customization-color: #344d40;
+    --account-customization-background: #dce8df;
+    --account-options-color: #44536c;
+    --account-options-background: #dce2ed;
+}
+
+.account-menu {
+    position: relative;
+    width: 40px;
+    margin-left: auto;
+}
+
+.account-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--account-customization-background);
+    color: var(--account-customization-color);
+    cursor: pointer;
+}
+
+.account-menu-toggle:hover {
+    filter: brightness(.96);
+}
+
+.account-menu-toggle:focus-visible {
+    outline: 3px solid #667a96;
+    outline-offset: 3px;
+}
+
+.account-menu-avatar {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+}
+
+.account-menu-initial {
+    font-size: 1.1rem;
+    font-weight: 650;
+}
+
+.navbar-nav .account-menu-panel {
+    position: absolute;
+}
+
+.account-menu-panel {
+    width: min(260px, calc(100vw - 2rem));
+    min-width: 0;
+    padding: 0;
+    margin-top: .5rem;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: 0 8px 28px rgb(27 42 35 / 18%);
+}
+
+.account-menu-identity {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.account-menu-name {
+    color: #22312c;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.account-menu-handle {
+    color: #78827c;
+    font-size: .85rem;
+}
+
+.account-menu-action {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    padding: .9rem 1rem;
+    border: 0;
+    border-radius: 0;
+    background: var(--account-menu-background);
+    color: var(--account-menu-color);
+    font-size: .9rem;
+    font-weight: 600;
+    text-align: left;
+}
+
+.account-menu-action:hover,
+.account-menu-action:focus,
+.account-menu-action:active {
+    background: var(--account-menu-background);
+    color: var(--account-menu-color);
+    filter: brightness(.96);
+}
+
+.account-menu-action:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: -3px;
+}
+
+.account-menu-action svg {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.account-menu-profile {
+    --account-menu-background: var(--account-profile-background);
+    --account-menu-color: var(--account-profile-color);
+}
+
+.account-menu-customization {
+    --account-menu-background: var(--account-customization-background);
+    --account-menu-color: var(--account-customization-color);
+}
+
+.account-menu-options {
+    --account-menu-background: var(--account-options-background);
+    --account-menu-color: var(--account-options-color);
+}
+
+.account-menu-divider {
+    margin: .5rem 0 0;
+}
+
+.account-menu-logout-form {
+    margin: 0;
+}
+
+.account-menu-logout {
+    --account-menu-background: #fff;
+    --account-menu-color: #a33c3c;
+}

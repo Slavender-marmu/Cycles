@@ -45,7 +45,7 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
 
     public async Task<IActionResult> OnGetProfileImageAsync(string kind)
     {
-        if (kind is not (ProfileImageService.Avatar or ProfileImageService.Banner)) return NotFound();
+        if (kind is not ("avatar" or "banner")) return NotFound();
         var userId = userManager.GetUserId(User);
         if (userId is null) return NotFound();
         var image = await profileImages.GetAsync(userId, kind);
@@ -142,8 +142,8 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
 
         user.DisplayName = Customization.DisplayName;
         user.Bio = Customization.Bio;
-        await profileImages.StageUpdateAsync(user.Id, ProfileImageService.Avatar, avatar, Customization.RemoveProfilePicture);
-        await profileImages.StageUpdateAsync(user.Id, ProfileImageService.Banner, banner, Customization.RemoveBannerImage);
+        await profileImages.StageUpdateAsync(user.Id, "avatar", avatar, Customization.RemoveProfilePicture);
+        await profileImages.StageUpdateAsync(user.Id, "banner", banner, Customization.RemoveBannerImage);
         // Identity and image storage use the same DbContext, so this saves them atomically.
         var result = await userManager.UpdateAsync(user);
         if (!result.Succeeded)
@@ -155,7 +155,7 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
         return Saved("Customization saved.", "display-name", profile: await BuildProfileViewAsync(user));
     }
 
-    private async Task<ProfileImageUpload?> ReadImageAsync(IFormFile? file, bool remove, string field)
+    private async Task<ImageUpload?> ReadImageAsync(IFormFile? file, bool remove, string field)
     {
         if (file is null) return null;
         if (remove)
@@ -166,7 +166,7 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
         try
         {
             await using var stream = file.OpenReadStream();
-            return await ProfileImageService.ReadUploadAsync(stream, file.Length);
+            return await ImageUploadReader.ReadAsync(stream, file.Length);
         }
         catch (InvalidDataException error)
         {
@@ -181,7 +181,7 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
         string? ImageUrl(string kind) => versions.TryGetValue(kind, out var version)
             ? Url.Page("Index", "ProfileImage", new { kind, v = version.ToString("N") }) : null;
         return new(user.UserName ?? "", user.DisplayName, user.Bio,
-            ImageUrl(ProfileImageService.Avatar), ImageUrl(ProfileImageService.Banner));
+            ImageUrl("avatar"), ImageUrl("banner"));
     }
 
     public async Task<IActionResult> OnPostEmailAsync()
@@ -276,7 +276,7 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
     private IActionResult Saved(string message, string section, string? username = null, ProfileViewModel? profile = null)
     {
         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest") return new JsonResult(new { message, username, profile });
-        StatusMessage = message;
+        StatusMessage = section is "email" or "two-factor" ? message : null;
         return LocalRedirect(Url.Page("/Account/Manage/Index") + "#" + section);
     }
 }

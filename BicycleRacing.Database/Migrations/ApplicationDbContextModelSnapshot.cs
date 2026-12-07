@@ -82,9 +82,44 @@ namespace BicycleRacing.Database.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<string>("WhatDescription")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("WhenDescription")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("WhereDescription")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("WhoDescription")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.HasKey("Id");
 
                     b.ToTable("Races");
+                });
+
+            modelBuilder.Entity("BicycleRacing.Database.Entities.RaceBanner", b =>
+                {
+                    b.Property<int>("RaceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("RaceId");
+
+                    b.ToTable("RaceBanners");
                 });
 
             modelBuilder.Entity("BicycleRacing.Database.Entities.Score", b =>
@@ -384,6 +419,17 @@ namespace BicycleRacing.Database.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BicycleRacing.Database.Entities.RaceBanner", b =>
+                {
+                    b.HasOne("BicycleRacing.Database.Entities.Race", "Race")
+                        .WithOne()
+                        .HasForeignKey("BicycleRacing.Database.Entities.RaceBanner", "RaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Race");
                 });
 
             modelBuilder.Entity("BicycleRacing.Database.Entities.Score", b =>

@@ -1,0 +1,38 @@
+@model RacePreviewViewModel
+@{
+    ViewData["Title"] = Model.Name;
+    ViewData["FullWidth"] = true;
+}
+
+<link rel="stylesheet" href="~/css/race-page.css" asp-append-version="true" />
+
+<article class="race-page" aria-labelledby="race-title">
+    <div class="race-banner">
+        @if (Model.BannerUrl is not null)
+        {
+            <img src="@Model.BannerUrl" alt="Race banner" />
+        }
+    </div>
+
+    <div class="race-page-details">
+        <header class="race-page-header">
+            <h1 id="race-title" class="race-title">@Model.Name</h1>
+            @* Add future skill-level and featured badges to this row. *@
+            <div class="race-tags" aria-label="Race tags">
+                <span class="badge bg-secondary race-tag">@Html.DisplayFor(model => model.Category)</span>
+                <span class="badge bg-secondary race-tag">@Html.DisplayFor(model => model.Status)</span>
+            </div>
+        </header>
+
+        <partial name="_RaceDescriptions" model="Model" />
+
+        <footer class="race-page-footer">
+            <p>Draft preview · Only organizers can view this page.</p>
+            <a asp-controller="Home" asp-action="Index">Back to home</a>
+        </footer>
+    </div>
+</article>
+
+@section Scripts {
+    <script src="~/js/race-page.js" asp-append-version="true"></script>
+}

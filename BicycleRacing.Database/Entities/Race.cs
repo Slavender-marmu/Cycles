@@ -23,6 +23,18 @@ public class Race
     [DataType(DataType.DateTime)]
     public DateTimeOffset? EndDate { get; set; }
 
+    [StringLength(4000)]
+    public string? WhatDescription { get; set; }
+
+    [StringLength(4000)]
+    public string? WhoDescription { get; set; }
+
+    [StringLength(4000)]
+    public string? WhereDescription { get; set; }
+
+    [StringLength(4000)]
+    public string? WhenDescription { get; set; }
+
     public ICollection<User> Participants { get; set; } = [];
 
     public ICollection<User> Organizers { get; set; } = [];

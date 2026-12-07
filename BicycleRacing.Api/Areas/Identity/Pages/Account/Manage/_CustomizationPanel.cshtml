@@ -5,17 +5,15 @@
     <section id="display-name" class="settings-section" aria-labelledby="display-name-heading">
         <h2 id="display-name-heading">Display name</h2>
         <div class="mb-3">
-            <label asp-for="Customization.DisplayName" class="form-label"></label>
-            <input asp-for="Customization.DisplayName" data-remote-validation class="form-control" autocomplete="nickname" maxlength="80" aria-describedby="display-name-help" />
+            <input asp-for="Customization.DisplayName" data-remote-validation class="form-control" autocomplete="nickname" maxlength="80" aria-labelledby="display-name-heading" aria-describedby="display-name-help" />
             <div id="display-name-help" class="form-text">Optional. Up to 80 printable ASCII characters. Others can use the same name.</div>
             <span asp-validation-for="Customization.DisplayName" class="text-danger"></span>
         </div>
     </section>
     <section id="bio" class="settings-section" aria-labelledby="bio-heading">
         <h2 id="bio-heading">Bio</h2>
-        <label asp-for="Customization.Bio" class="form-label"></label>
-        <textarea asp-for="Customization.Bio" data-remote-validation class="form-control" rows="4" maxlength="160" aria-describedby="bio-help"></textarea>
-        <div id="bio-help" class="form-text">A few words about yourself. Up to 160 characters.</div>
+        <textarea asp-for="Customization.Bio" data-remote-validation class="form-control" rows="4" maxlength="160" aria-labelledby="bio-heading" aria-describedby="bio-help"></textarea>
+        <div id="bio-help" class="form-text">Up to 160 characters.</div>
         <span asp-validation-for="Customization.Bio" class="text-danger"></span>
     </section>
     <section id="profile-picture" class="settings-section" aria-labelledby="profile-picture-heading">
@@ -48,7 +46,6 @@
         </div>
     </section>
     <div class="customization-save">
-        <p class="text-success" role="status" data-form-status></p>
         <button type="submit" class="btn btn-primary">Save customization</button>
     </div>
 </form>

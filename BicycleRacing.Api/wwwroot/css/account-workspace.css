@@ -20,7 +20,7 @@
     min-height: var(--toolbar-height);
     padding: .5rem 1.5rem;
     border-bottom: 1px solid #dce2e5;
-    background: #ffffffed;
+    background: #fff;
 }
 
 .account-home {
@@ -45,27 +45,16 @@
 
 .account-workspace-shell:has(.is-enhanced) .account-toolbar {
     position: fixed;
-    z-index: 5;
+    z-index: 8;
     top: 0;
-    left: var(--rail-width);
-    right: var(--rail-width);
-    transition: left var(--reveal-duration) var(--reveal-easing), right var(--reveal-duration) var(--reveal-easing);
-}
-
-.is-enhanced[data-side="options"] .account-toolbar {
-    left: calc(var(--rail-width) * 2);
-    right: 0;
-}
-
-.is-enhanced[data-side="customization"] .account-toolbar {
     left: 0;
-    right: calc(var(--rail-width) * 2);
+    right: 0;
 }
 
 .account-notice {
     position: fixed;
     z-index: 6;
-    top: var(--toolbar-height);
+    top: var(--toolbar-offset, var(--toolbar-height));
     left: calc(var(--rail-width) * 2 + 1rem);
     right: calc(var(--rail-width) * 2 + 1rem);
 }
@@ -81,12 +70,14 @@
 .account-customization {
     --panel-start: 0px;
     --panel-end: calc(var(--rail-width) * 2);
+    --panel-background: var(--customization-background);
     background: var(--customization-background);
 }
 
 .account-options {
     --panel-start: calc(var(--rail-width) * 2);
     --panel-end: 0px;
+    --panel-background: var(--options-background);
     background: var(--options-background);
 }
 
@@ -103,16 +94,56 @@
     letter-spacing: -.035em;
 }
 
-.account-eyebrow {
-    margin-bottom: .6rem;
-    font-size: .75rem;
-    font-weight: 650;
-    text-transform: uppercase;
-    letter-spacing: .12em;
-    color: #61736a;
+.account-panel-header {
+    padding: .75rem 0 1rem;
+    background: var(--panel-background);
 }
 
-.account-options .account-eyebrow,
+.account-panel-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .85rem;
+}
+
+.account-panel-heading .account-panel-title {
+    margin: 0;
+}
+
+.account-save-state {
+    display: inline-block;
+    overflow: hidden;
+    max-width: 0;
+    padding: .3rem 0;
+    border: 0;
+    border-radius: .35rem;
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left center;
+    white-space: nowrap;
+    font-size: .75rem;
+    font-weight: 650;
+    line-height: 1.2;
+    transition: max-width 180ms ease, padding 180ms ease, transform 180ms ease, opacity 140ms ease;
+}
+
+.account-save-state[data-state] {
+    max-width: 6.5rem;
+    padding-inline: .65rem;
+    opacity: 1;
+    transform: scaleX(1);
+}
+
+.account-save-state[data-state="unsaved"] {
+    color: #fff;
+    background: #df0000;
+}
+
+.account-save-state[data-state="saved"] {
+    color: #fff;
+    background: #008000;
+}
+
 .account-options .settings-nav .nav-link {
     color: #53617a;
 }
@@ -155,21 +186,67 @@
 .is-enhanced .account-layer {
     position: absolute;
     inset: 0;
-    padding-top: var(--toolbar-height);
+    padding-top: var(--toolbar-offset, var(--toolbar-height));
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
+    scrollbar-width: none;
     transition: clip-path var(--reveal-duration) var(--reveal-easing);
 }
 
 .is-enhanced .account-panel-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding-block: .75rem 0;
     padding-left: calc(var(--panel-start) + 2rem);
     padding-right: calc(var(--panel-end) + 2rem);
 }
 
+.is-enhanced .account-customization,
+.is-enhanced .account-options {
+    overflow: hidden;
+}
+
+.is-enhanced .settings-layout {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    margin-top: 1rem;
+}
+
 .is-enhanced .settings-sidebar {
-    top: calc(var(--toolbar-height) + 1.5rem);
-    max-height: calc(100svh - var(--toolbar-height) - 3rem);
+    position: static;
+    max-height: 100%;
+    background: var(--panel-background);
+}
+
+.is-enhanced .settings-content {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Keep focus rings inside the scroll viewport without shifting the fields. */
+.is-enhanced .settings-content,
+.is-enhanced .settings-sidebar {
+    --focus-gutter: .375rem;
+    padding: var(--focus-gutter);
+    margin-inline: calc(-1 * var(--focus-gutter));
+    scroll-padding-block: .5rem;
+    scrollbar-width: none;
+}
+
+.is-enhanced .account-layer::-webkit-scrollbar,
+.is-enhanced .settings-content::-webkit-scrollbar,
+.is-enhanced .settings-sidebar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+.is-enhanced .account-panel-header {
+    flex-shrink: 0;
 }
 
 .is-enhanced .account-customization {
@@ -194,7 +271,7 @@
 .is-enhanced .account-rail {
     position: absolute;
     z-index: 7;
-    inset-block: 0;
+    inset-block: var(--toolbar-offset, var(--toolbar-height)) 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -205,11 +282,11 @@
     border: 0;
     border-inline: 1px solid #bdc9c2;
     border-radius: 0;
-    color: #344d40;
-    background: #dce8df;
-    transform: translateX(0);
+    color: var(--account-customization-color);
+    background: var(--account-customization-background);
+    opacity: 1;
     visibility: visible;
-    transition: transform var(--reveal-duration) var(--reveal-easing), visibility 0s;
+    transition: opacity var(--reveal-duration) var(--reveal-easing), visibility 0s;
 }
 
 .is-enhanced .account-rail[hidden] {
@@ -240,14 +317,14 @@
 }
 
 .is-enhanced[data-side="customization"] .account-rail-customization {
-    transform: translateX(-100%);
+    opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transition-delay: 0s, var(--reveal-duration);
 }
 
 .is-enhanced[data-side="options"] .account-rail-options {
-    transform: translateX(100%);
+    opacity: 0;
     visibility: hidden;
     pointer-events: none;
     transition-delay: 0s, var(--reveal-duration);
@@ -256,33 +333,31 @@
 .is-enhanced .account-rail-options {
     --rail-panel-background: var(--options-background);
     right: 0;
-    color: #44536c;
+    color: var(--account-options-color);
     border-color: #bac4d3;
-    background: #dce2ed;
+    background: var(--account-options-background);
 }
 
 .is-enhanced .account-rail-profile {
     --rail-panel-background: var(--profile-background);
-    --profile-exit: 100%;
     z-index: 6;
     left: calc(100% - var(--rail-width) * 2);
-    color: #56616b;
+    color: var(--account-profile-color);
     border-color: #d0d7dd;
-    background: #f8f9fb;
-    transform: translateX(var(--profile-exit));
+    background: var(--account-profile-background);
+    opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: left var(--reveal-duration) var(--reveal-easing), transform var(--reveal-duration) var(--reveal-easing), visibility 0s var(--reveal-duration);
+    transition: left var(--reveal-duration) var(--reveal-easing), opacity var(--reveal-duration) var(--reveal-easing), visibility 0s var(--reveal-duration);
 }
 
 .is-enhanced[data-editor="options"] .account-rail-profile {
-    --profile-exit: -100%;
     left: var(--rail-width);
 }
 
 .is-enhanced[data-side="customization"] .account-rail-profile,
 .is-enhanced[data-side="options"] .account-rail-profile {
-    transform: translateX(0);
+    opacity: 1;
     visibility: visible;
     pointer-events: auto;
     transition-delay: 0s, 0s, 0s;
@@ -305,7 +380,7 @@
 
 .profile-page {
     max-width: 760px;
-    min-height: calc(100svh - var(--toolbar-height));
+    min-height: calc(100svh - var(--toolbar-offset, var(--toolbar-height)));
     margin-inline: auto;
     border-inline: 1px solid #e0e5e7;
     background: #fff;
@@ -378,8 +453,8 @@
     line-height: 1.65;
 }
 
-.profile-bio.is-empty {
-    color: #87918b;
+.profile-bio:empty {
+    display: none;
 }
 
 .customization-form {
@@ -392,14 +467,10 @@
 
 .customization-save {
     position: sticky;
-    bottom: 0;
+    bottom: calc(-1 * var(--focus-gutter, 0px));
     padding: 1rem 0;
     border-top: 1px solid #d5dfd9;
     background: #edf4ef;
-}
-
-.customization-save [data-form-status]:empty {
-    display: none;
 }
 
 .image-editor-preview {
@@ -426,7 +497,7 @@
 
 @media (max-width: 767px) {
     .account-workspace-shell {
-        --rail-width: 104px;
+        --rail-width: 56px;
         --toolbar-height: 58px;
     }
 
@@ -447,19 +518,45 @@
     }
 
     .is-enhanced .account-panel-content {
-        padding: 2rem calc(var(--panel-end) + 1rem) 2rem calc(var(--panel-start) + 1rem);
+        padding: .5rem calc(var(--panel-end) + 1rem) 0 calc(var(--panel-start) + 1rem);
     }
 
     .account-panel-title {
         font-size: 1.65rem;
     }
 
+    .account-panel-heading {
+        flex-wrap: nowrap;
+        gap: .5rem;
+    }
+
+    .account-panel-heading .account-panel-title {
+        font-size: clamp(1.15rem, 4.8vw, 1.5rem);
+    }
+
+    .account-save-state[data-state] {
+        padding-inline: .45rem;
+    }
+
     .account-rail span {
-        font-size: .7rem;
+        writing-mode: vertical-rl;
+        font-size: .75rem;
     }
 
     .is-enhanced .account-rail {
         padding-inline: .5rem;
+    }
+
+    .is-enhanced .settings-layout {
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 1rem;
+        margin-top: .5rem;
+    }
+
+    .is-enhanced .settings-sidebar {
+        max-height: 30svh;
+        padding-block: .5rem;
+        border-bottom: 1px solid #d5dfd9;
     }
 
     .profile-details {
@@ -487,5 +584,9 @@
 @media (prefers-reduced-motion: reduce) {
     .account-workspace-shell {
         --reveal-duration: 0ms;
+    }
+
+    .account-save-state {
+        transition: none;
     }
 }

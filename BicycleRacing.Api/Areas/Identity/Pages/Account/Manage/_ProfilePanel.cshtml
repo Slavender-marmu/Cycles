@@ -13,6 +13,6 @@
         </div>
         <h1 class="account-panel-title profile-name" data-profile-name tabindex="-1">@Model.Name</h1>
         <p class="profile-handle" data-profile-handle>@@@Model.Username</p>
-        <p class="profile-bio @(string.IsNullOrWhiteSpace(Model.Bio) ? "is-empty" : "")" data-profile-bio>@(string.IsNullOrWhiteSpace(Model.Bio) ? "Add a bio to tell people a little about yourself." : Model.Bio)</p>
+        <p class="profile-bio" data-profile-bio>@Model.Bio</p>
     </div>
 </article>

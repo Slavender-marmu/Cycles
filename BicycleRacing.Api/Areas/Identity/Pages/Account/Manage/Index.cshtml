@@ -15,7 +15,7 @@
         </header>
         @if (!string.IsNullOrEmpty(Model.StatusMessage))
         {
-            <p class="alert alert-success account-notice" role="status">@Model.StatusMessage</p>
+            <p class="alert alert-secondary account-notice" role="status">@Model.StatusMessage</p>
         }
 
         <section id="profile-view" class="account-layer account-overview" data-account-panel="overview" aria-label="Your profile">
@@ -23,9 +23,12 @@
         </section>
         <section id="customization-panel" class="account-layer account-customization" data-account-panel="customization" aria-labelledby="customization-title">
             <div class="account-panel-content">
-                <p class="account-eyebrow">Your identity</p>
-                <h1 id="customization-title" class="account-panel-title" tabindex="-1">Customization</h1>
-                <p class="text-muted">A little more you. Edit how your profile looks.</p>
+                <header class="account-panel-header">
+                    <div class="account-panel-heading">
+                        <h1 id="customization-title" class="account-panel-title" tabindex="-1">Customization</h1>
+                        <span class="account-save-state" data-save-state role="status" aria-live="polite" aria-atomic="true"></span>
+                    </div>
+                </header>
                 <div class="settings-layout">
                     <aside class="settings-sidebar" aria-label="Customization sections">
                         <nav class="nav nav-pills flex-column settings-nav">
@@ -43,9 +46,12 @@
         </section>
         <section id="options-panel" class="account-layer account-options" data-account-panel="options" aria-labelledby="options-title">
             <div class="account-panel-content">
-                <p class="account-eyebrow">Account essentials</p>
-                <h1 id="options-title" class="account-panel-title" tabindex="-1">Options</h1>
-                <p class="text-muted">Manage your account details and security.</p>
+                <header class="account-panel-header">
+                    <div class="account-panel-heading">
+                        <h1 id="options-title" class="account-panel-title" tabindex="-1">Options</h1>
+                        <span class="account-save-state" data-save-state role="status" aria-live="polite" aria-atomic="true"></span>
+                    </div>
+                </header>
                 <div class="settings-layout">
                     <aside class="settings-sidebar" aria-label="Account options sections">
                         <partial name="_ManageNav" />

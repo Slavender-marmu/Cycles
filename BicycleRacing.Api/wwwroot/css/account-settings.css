@@ -35,8 +35,24 @@
     margin-bottom: 1rem;
 }
 
-.settings-section > form {
+.settings-section > form,
+.settings-subsection > form {
     max-width: 480px;
+}
+
+.settings-subsection {
+    scroll-margin-top: 1.5rem;
+}
+
+.settings-subsection + .settings-subsection {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid #d5dfd9;
+}
+
+.settings-subsection h3 {
+    margin-bottom: 1rem;
+    font-size: 1.1rem;
 }
 
 .settings-actions {

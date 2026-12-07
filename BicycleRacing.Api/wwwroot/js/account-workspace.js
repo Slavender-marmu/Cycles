@@ -20,9 +20,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
     workspace.dataset.side = "overview";
     workspace.dataset.editor = "customization";
-    // Keep every rail mounted so CSS can move it into and out of view.
+    // Keep every rail mounted so its contents can fade without losing their position.
     rails.forEach(rail => { rail.hidden = false; });
     workspace.classList.add("is-enhanced");
+
+    function updateToolbarSize() {
+        workspace.style.setProperty("--toolbar-offset", `${workspace.querySelector(".account-toolbar").getBoundingClientRect().height}px`);
+    }
+    const headerObserver = new ResizeObserver(updateToolbarSize);
+    headerObserver.observe(workspace.querySelector(".account-toolbar"));
+    updateToolbarSize();
 
     function updateRails(side) {
         for (const rail of rails) {
@@ -44,6 +51,9 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         const previousSide = activeSide;
+        if (previousSide !== side) workspace.dispatchEvent(new CustomEvent("account:leaving", {
+            detail: { panel: panels.get(previousSide) }
+        }));
         activeSide = side;
         transitioning = true;
         workspace.setAttribute("aria-busy", "true");
@@ -85,11 +95,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const panel = panels.get(activeSide);
             if (target && panel.contains(target)) {
-                const inset = parseFloat(getComputedStyle(panel).paddingTop) + 24;
-                panel.scrollTop += target.getBoundingClientRect().top - panel.getBoundingClientRect().top - inset;
+                const scrollRoot = panel.querySelector(".settings-content") || panel;
+                scrollRoot.scrollTop += target.getBoundingClientRect().top - scrollRoot.getBoundingClientRect().top - 16;
             }
             if (focus) {
-                const heading = target?.querySelector("h2") || panel.querySelector(".account-panel-title");
+                const heading = target?.querySelector("h2, h3") || panel.querySelector(".account-panel-title");
                 heading?.setAttribute("tabindex", "-1");
                 heading?.focus({ preventScroll: true });
             }

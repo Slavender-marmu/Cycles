@@ -6,11 +6,10 @@
     }
     <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="profile">Profile</a>
     <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="email">Email</a>
-    <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="password">Password</a>
+    <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="security">Security</a>
     @if (ViewData["HasExternalLogins"] as bool? == true || (await SignInManager.GetExternalAuthenticationSchemesAsync()).Any())
     {
         <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="external-logins">External logins</a>
     }
-    <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="two-factor">Two-factor authentication</a>
     <a class="nav-link" asp-page="/Account/Manage/Index" asp-fragment="personal-data">Personal data</a>
 </nav>

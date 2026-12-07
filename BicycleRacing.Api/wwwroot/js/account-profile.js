@@ -46,8 +46,7 @@ document.addEventListener("DOMContentLoaded", function () {
         workspace.querySelector("[data-profile-handle]").textContent = "@" + profile.username;
         workspace.querySelector("[data-profile-initial]").textContent = profile.initial || name.slice(0, 1).toUpperCase();
         const bio = workspace.querySelector("[data-profile-bio]");
-        bio.textContent = profile.bio?.trim() ? profile.bio : "Add a bio to tell people a little about yourself.";
-        bio.classList.toggle("is-empty", !profile.bio?.trim());
+        bio.textContent = profile.bio || "";
 
         for (const [kind, state] of uploads) {
             const url = kind === "avatar" ? profile.avatarUrl : profile.bannerUrl;
@@ -56,6 +55,7 @@ document.addEventListener("DOMContentLoaded", function () {
             if (kind === "avatar") workspace.querySelector("[data-profile-initial]").hidden = !!url;
             // Saving Options must not clear a draft image selection in Customization.
             if (!event.target.classList.contains("customization-form")) continue;
+            if (event.detail.changedFields?.has(state.input) || event.detail.changedFields?.has(state.remove)) continue;
             if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
             state.objectUrl = null;
             state.input.value = "";

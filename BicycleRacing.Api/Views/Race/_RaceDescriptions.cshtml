@@ -1,0 +1,38 @@
+@model RacePreviewViewModel
+
+<div class="race-descriptions" data-race-descriptions>
+    <div class="race-description-tabs" role="tablist" aria-label="About this race" aria-orientation="vertical" hidden data-race-tabs>
+        <div class="race-question-wheel" aria-hidden="true" data-race-wheel></div>
+        <button type="button" id="race-what-tab" role="tab" aria-controls="race-what-panel" aria-selected="true" data-race-tab>What?</button>
+        <button type="button" id="race-who-tab" role="tab" aria-controls="race-who-panel" aria-selected="false" tabindex="-1" data-race-tab>Who?</button>
+        <button type="button" id="race-where-tab" role="tab" aria-controls="race-where-panel" aria-selected="false" tabindex="-1" data-race-tab>Where?</button>
+        <button type="button" id="race-when-tab" role="tab" aria-controls="race-when-panel" aria-selected="false" tabindex="-1" data-race-tab>When?</button>
+    </div>
+
+    <section id="race-what-panel" class="race-description-panel" role="tabpanel" aria-labelledby="race-what-tab" tabindex="0">
+        <h2>What?</h2>
+        <p class="race-description-text">@(string.IsNullOrWhiteSpace(Model.WhatDescription) ? "No details added yet." : Model.WhatDescription)</p>
+    </section>
+    <section id="race-who-panel" class="race-description-panel" role="tabpanel" aria-labelledby="race-who-tab" tabindex="0">
+        <h2>Who?</h2>
+        <p class="race-description-text">@(string.IsNullOrWhiteSpace(Model.WhoDescription) ? "No details added yet." : Model.WhoDescription)</p>
+    </section>
+    <section id="race-where-panel" class="race-description-panel" role="tabpanel" aria-labelledby="race-where-tab" tabindex="0">
+        <h2>Where?</h2>
+        <p class="race-description-text">@(string.IsNullOrWhiteSpace(Model.WhereDescription) ? "No details added yet." : Model.WhereDescription)</p>
+    </section>
+    <section id="race-when-panel" class="race-description-panel" role="tabpanel" aria-labelledby="race-when-tab" tabindex="0">
+        <h2>When?</h2>
+        <p class="race-description-text">@(string.IsNullOrWhiteSpace(Model.WhenDescription) ? "No details added yet." : Model.WhenDescription)</p>
+        <dl class="race-dates">
+            <div>
+                <dt>@Html.DisplayNameFor(model => model.StartDate)</dt>
+                <dd>@Html.DisplayFor(model => model.StartDate)</dd>
+            </div>
+            <div>
+                <dt>@Html.DisplayNameFor(model => model.EndDate)</dt>
+                <dd>@Html.DisplayFor(model => model.EndDate)</dd>
+            </div>
+        </dl>
+    </section>
+</div>

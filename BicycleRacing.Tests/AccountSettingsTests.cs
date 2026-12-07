@@ -24,7 +24,7 @@ public partial class EnterAccountTests
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        foreach (var section in new[] { "display-name", "bio", "profile-picture", "banner-image", "profile", "email", "password", "two-factor", "personal-data" })
+        foreach (var section in new[] { "display-name", "bio", "profile-picture", "banner-image", "profile", "email", "security", "personal-data" })
         {
             Assert.Contains($"id=\"{section}\"", html);
             Assert.Matches($"href=\"/Identity/Account/Manage(?:/Index)?#{section}\"", html);
@@ -42,6 +42,12 @@ public partial class EnterAccountTests
         Assert.DoesNotContain("account-choices", html);
         Assert.Matches(@"/css/account-settings(?:\.[a-z0-9]+)?\.css", html);
         Assert.Contains("no-store", response.Headers.CacheControl?.ToString());
+        Assert.Contains("aria-label=\"Open account menu\"", html);
+        Assert.Contains("data-account-handle>@Rider_123</span>", html);
+        foreach (var tab in new[] { "overview", "customization", "options" })
+            Assert.Matches($"href=\"/Identity/Account/Manage(?:/Index)?#{tab}\"", html);
+        Assert.Single(Regex.Matches(html, "<span>Logout</span>"));
+        Assert.DoesNotContain("data-account-greeting", html);
     }
 
     [Fact]
@@ -81,7 +87,7 @@ public partial class EnterAccountTests
         Assert.Equal("NEW_HANDLE", user.NormalizedUserName);
         Assert.Equal("Fast Rider #42!", user.DisplayName);
         Assert.Equal("+359888123456", user.PhoneNumber);
-        Assert.Contains("Hello New_Handle!", await client.GetStringAsync(SettingsUrl));
+        Assert.Contains("data-account-handle>@New_Handle</span>", await client.GetStringAsync(SettingsUrl));
 
         using var anotherClient = app.CreateAccountClient();
         Assert.Equal(HttpStatusCode.Redirect, (await SubmitAsync(anotherClient, LoginFields())).StatusCode);
