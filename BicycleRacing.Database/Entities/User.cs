@@ -17,5 +17,7 @@ public class User : IdentityUser
 
     public ICollection<User> Friends { get; set; } = [];
 
+    public ICollection<ClubMembership> ClubMemberships { get; set; } = [];
+
     public ICollection<Score> Scores { get; set; } = [];
 }

@@ -1,0 +1,125 @@
+.workspace-controls {
+    --reveal-duration: 420ms;
+    --reveal-easing: cubic-bezier(.65, 0, .35, 1);
+}
+
+.workspace-rail {
+    display: none;
+}
+
+.is-enhanced .workspace-rail {
+    position: var(--rail-position, absolute);
+    z-index: var(--rail-layer, 7);
+    inset-block: var(--toolbar-offset, var(--toolbar-height)) 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    width: var(--rail-width);
+    padding: 1rem;
+    border: 0;
+    border-inline: 1px solid var(--rail-border-color);
+    border-radius: 0;
+    color: var(--rail-color);
+    background: var(--rail-background);
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--reveal-duration) var(--reveal-easing), visibility 0s;
+}
+
+.is-enhanced .workspace-rail[hidden] {
+    display: none;
+}
+
+.workspace-rail svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.workspace-rail span {
+    writing-mode: horizontal-tb;
+    white-space: nowrap;
+    font-size: .85rem;
+    font-weight: 600;
+    letter-spacing: .02em;
+}
+
+.is-enhanced .workspace-rail[aria-hidden="true"] {
+    border-inline-color: transparent;
+    background: var(--rail-panel-background, var(--rail-background));
+    filter: none;
+}
+
+.workspace-rail:hover {
+    filter: brightness(.96);
+}
+
+.workspace-rail:focus-visible {
+    outline: 3px solid #667a96;
+    outline-offset: -5px;
+}
+
+.workspace-save-state {
+    display: inline-block;
+    overflow: hidden;
+    max-width: 0;
+    padding: .3rem 0;
+    border: 0;
+    border-radius: .35rem;
+    opacity: 0;
+    transform: scaleX(0);
+    transform-origin: left center;
+    white-space: nowrap;
+    font-size: .75rem;
+    font-weight: 650;
+    line-height: 1.2;
+    transition: max-width 180ms ease, padding 180ms ease, transform 180ms ease, opacity 140ms ease;
+}
+
+.workspace-save-state[data-state] {
+    max-width: 6.5rem;
+    padding-inline: .65rem;
+    opacity: 1;
+    transform: scaleX(1);
+}
+
+.workspace-save-state[data-state="unsaved"] {
+    color: #fff;
+    background: #df0000;
+}
+
+.workspace-save-state[data-state="saved"] {
+    color: #fff;
+    background: #008000;
+}
+
+@media (max-width: 767px) {
+    .workspace-save-state[data-state] {
+        padding-inline: .45rem;
+    }
+
+    .workspace-rail span {
+        writing-mode: vertical-rl;
+        font-size: .75rem;
+    }
+
+    .is-enhanced .workspace-rail {
+        padding-inline: .5rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .workspace-controls {
+        --reveal-duration: 0ms;
+    }
+
+    .workspace-save-state {
+        transition: none;
+    }
+}

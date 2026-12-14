@@ -1,0 +1,43 @@
+@using BicycleRacing.Services.Models
+@model IReadOnlyList<ClubSummary>
+@{
+    ViewData["Title"] = "Clubs";
+}
+
+<h1>Clubs</h1>
+<p class="alert alert-info" data-club-feedback role="status" hidden></p>
+
+@if (Model.Count == 0)
+{
+    <p>No clubs are available.</p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead>
+            <tr><th scope="col">Club</th><th scope="col">Members</th><th scope="col">Your role</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var club in Model)
+        {
+            <tr>
+                <th scope="row"><a asp-action="ClubPage" asp-route-id="@club.Id">@club.Name</a></th>
+                <td>@club.MemberCount</td>
+                <td>@(club.MyRole?.ToString() ?? "—")</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<h2 class="h5 mt-4">Add a friend by user ID</h2>
+<form asp-controller="Friends" asp-action="AddFriend" method="post" class="d-flex flex-wrap gap-2"
+      data-club-action data-success="Friend added.">
+    <label class="visually-hidden" for="friend-id">User ID</label>
+    <input class="form-control w-auto" id="friend-id" name="friendId" placeholder="User ID" required />
+    <button class="btn btn-outline-primary" type="submit">Add friend</button>
+</form>
+
+@section Scripts {
+    <script src="~/js/club-playground.js" asp-append-version="true" defer></script>
+}

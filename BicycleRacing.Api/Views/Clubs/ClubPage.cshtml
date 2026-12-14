@@ -1,0 +1,167 @@
+@using BicycleRacing.Database.Enums
+@model ClubPageViewModel
+@{
+    ViewData["Title"] = Model.Club.Name;
+}
+
+<p><a asp-action="Browse">All clubs</a></p>
+<h1>@Model.Club.Name</h1>
+@if (Model.Club.Description is not null)
+{
+    <p>@Model.Club.Description</p>
+}
+<p>@Model.Club.MemberCount members · @(Model.Club.MyRole?.ToString() ?? "Join to see the roster, races, and chat")</p>
+<p class="alert alert-info" data-club-feedback role="status" hidden></p>
+
+@if (Model.Club.MyRole is null)
+{
+    <form asp-action="Join" asp-route-id="@Model.Club.Id" method="post" data-club-action data-reload>
+        <button class="btn btn-primary" type="submit">Join club</button>
+    </form>
+}
+else
+{
+    @if (Model.Club.MyRole == ClubRole.Member)
+    {
+        <form asp-action="Leave" asp-route-id="@Model.Club.Id" method="post" data-club-action data-reload>
+            <button class="btn btn-outline-secondary" type="submit">Leave club</button>
+        </form>
+    }
+
+    <section class="mt-4" aria-labelledby="club-roster">
+        <h2 id="club-roster" class="h4">Roster</h2>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr><th scope="col">Rider</th><th scope="col">Role</th><th scope="col">User ID</th><th scope="col">Action</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var member in Model.Members)
+                {
+                    <tr>
+                        <th scope="row">
+                            @(member.DisplayName ?? member.Username ?? "Rider")
+                            @if (member.Username is not null)
+                            {
+                                <span class="text-muted">@($"@{member.Username}")</span>
+                            }
+                        </th>
+                        <td>@member.Role</td>
+                        <td><code>@member.UserId</code></td>
+                        <td>
+                            @if (member.UserId != Model.ViewerId)
+                            {
+                                <form asp-controller="Friends" asp-action="AddFriend" method="post" data-club-action
+                                      data-success="Friend added.">
+                                    <input type="hidden" name="friendId" value="@member.UserId" />
+                                    <button class="btn btn-sm btn-outline-primary" type="submit">Add friend</button>
+                                    <small data-action-status role="status"></small>
+                                </form>
+                            }
+                            else
+                            {
+                                <span>You</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="mt-4" aria-labelledby="club-races">
+        <h2 id="club-races" class="h4">Races</h2>
+        @if (Model.Races.Count == 0)
+        {
+            <p>No published races.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr><th scope="col">Race</th><th scope="col">Start (UTC)</th><th scope="col">Status</th><th scope="col">Action</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var race in Model.Races)
+                    {
+                        <tr>
+                            <th scope="row">
+                                <a asp-controller="Race" asp-action="ClubTools" asp-route-id="@race.Id">@race.Name</a>
+                            </th>
+                            <td>@race.StartDate.ToUniversalTime().ToString("dd MMM yyyy, HH:mm")</td>
+                            <td>@(race.Status switch
+                                {
+                                    RaceStatus.RegistrationOpen => "Registration open",
+                                    RaceStatus.RegistrationClosed => "Registration closed",
+                                    RaceStatus.InProgress => "In progress",
+                                    _ => race.Status.ToString()
+                                })</td>
+                            <td>
+                                @if (race.CanRegister)
+                                {
+                                    <form asp-controller="Race" asp-action="Register" asp-route-id="@race.Id" method="post"
+                                          data-club-action data-reload>
+                                        <button class="btn btn-sm btn-outline-primary" type="submit">Register</button>
+                                    </form>
+                                }
+                                else if (race.IsRegistered)
+                                {
+                                    <span>Registered</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (Model.Club.MyRole == ClubRole.Owner)
+        {
+            <h3 class="h6">Publish a draft</h3>
+            @if (Model.PublishableDrafts.Count == 0)
+            {
+                <p>No upcoming drafts. <a asp-controller="Race" asp-action="Edit">Create a race draft</a>.</p>
+            }
+            else
+            {
+                <ul class="list-unstyled">
+                @foreach (var draft in Model.PublishableDrafts)
+                {
+                    <li class="mb-1">
+                        <form asp-controller="Race" asp-action="PublishToClub" asp-route-id="@draft.Id" method="post"
+                              data-club-action data-reload>
+                            <input type="hidden" name="clubId" value="@Model.Club.Id" />
+                            <a asp-controller="Race" asp-action="Preview" asp-route-id="@draft.Id">@draft.Name</a>
+                            <button class="btn btn-sm btn-outline-primary" type="submit">Publish</button>
+                        </form>
+                    </li>
+                }
+                </ul>
+            }
+        }
+    </section>
+
+    <section class="mt-4" aria-labelledby="club-chat" data-club-chat
+             data-messages-url="@Url.Action("Messages", "ClubChat", new { id = Model.Club.Id })">
+        <h2 id="club-chat" class="h4">Chat</h2>
+        <div class="d-flex gap-2 mb-2">
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-chat-older disabled>Load older</button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-chat-refresh>Refresh</button>
+        </div>
+        <p data-chat-status role="status">Loading messages…</p>
+        <ul class="list-group mb-2" data-chat-messages></ul>
+        <form asp-controller="ClubChat" asp-action="Send" asp-route-id="@Model.Club.Id" method="post"
+              data-club-action data-send-chat>
+            <label class="form-label" for="club-chat-text">Message</label>
+            <textarea class="form-control" id="club-chat-text" name="text" rows="2" maxlength="2000" required></textarea>
+            <button class="btn btn-primary mt-2" type="submit">Send message</button>
+            <small data-action-status role="status"></small>
+        </form>
+    </section>
+}
+
+@section Scripts {
+    <script src="~/js/club-playground.js" asp-append-version="true" defer></script>
+}

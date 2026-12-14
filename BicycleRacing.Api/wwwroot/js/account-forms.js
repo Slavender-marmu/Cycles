@@ -1,5 +1,5 @@
 $(function () {
-    const workspace = document.querySelector("[data-account-workspace]");
+    const workspaceSelector = "[data-account-workspace], [data-race-workspace]";
     const trackedForms = new Map();
     const savedPanels = new Set();
 
@@ -33,7 +33,7 @@ $(function () {
         badge.textContent = status;
     }
 
-    workspace?.addEventListener("account:leaving", event => {
+    document.addEventListener("workspace:leaving", event => {
         savedPanels.delete(event.detail.panel);
         updateSaveState(event.detail.panel);
     });
@@ -46,7 +46,8 @@ $(function () {
         const status = form.find("[data-form-status]");
         const buttonText = button.text();
         let submitting = false;
-        const panel = this.closest("[data-account-panel]");
+        const workspace = this.closest(workspaceSelector);
+        const panel = this.closest("[data-account-panel], [data-race-panel]");
         if (panel?.querySelector("[data-save-state]")) {
             trackedForms.set(this, { panel, baseline: snapshot(this) });
             // Run after upload previews update their paired file/remove controls.
@@ -141,7 +142,7 @@ $(function () {
                         tracked.baseline.set(field, baseline);
                     }
                     // A save that finishes after leaving the tab must not restore its dismissed badge.
-                    if (workspace.dataset.side === panel.dataset.accountPanel) savedPanels.add(panel);
+                    if (workspace.dataset.side === (panel.dataset.accountPanel ?? panel.dataset.racePanel)) savedPanels.add(panel);
                     updateSaveState(panel);
                 }
             }).fail(function (xhr) {

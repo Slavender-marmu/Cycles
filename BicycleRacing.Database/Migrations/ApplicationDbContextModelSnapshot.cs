@@ -22,6 +22,88 @@ namespace BicycleRacing.Database.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("BicycleRacing.Database.Entities.Club", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Clubs");
+                });
+
+            modelBuilder.Entity("BicycleRacing.Database.Entities.ClubMembership", b =>
+                {
+                    b.Property<int>("ClubId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
+                    b.HasKey("ClubId", "UserId").IsClustered(false);
+
+                    b.HasIndex("ClubId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ClubMemberships_ClubId_Owner")
+                        .HasFilter("[Role] = 1");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("ClubMemberships", t =>
+                        {
+                            t.HasCheckConstraint("CK_ClubMemberships_Role", "[Role] IN (0, 1)");
+                        });
+                });
+
+            modelBuilder.Entity("BicycleRacing.Database.Entities.ClubMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AuthorId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("ClubId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("ClubId", "Id");
+
+                    b.ToTable("ClubMessages");
+                });
+
             modelBuilder.Entity("BicycleRacing.Database.Entities.ProfileImage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -68,6 +150,9 @@ namespace BicycleRacing.Database.Migrations
                     b.Property<int>("Category")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ClubId")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("EndDate")
                         .HasColumnType("datetimeoffset");
 
@@ -99,6 +184,8 @@ namespace BicycleRacing.Database.Migrations
                         .HasColumnType("nvarchar(4000)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClubId", "StartDate");
 
                     b.ToTable("Races");
                 });
@@ -412,6 +499,43 @@ namespace BicycleRacing.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("BicycleRacing.Database.Entities.ClubMembership", b =>
+                {
+                    b.HasOne("BicycleRacing.Database.Entities.Club", "Club")
+                        .WithMany("Memberships")
+                        .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BicycleRacing.Database.Entities.User", "User")
+                        .WithMany("ClubMemberships")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Club");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BicycleRacing.Database.Entities.ClubMessage", b =>
+                {
+                    b.HasOne("BicycleRacing.Database.Entities.User", "Author")
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("BicycleRacing.Database.Entities.Club", "Club")
+                        .WithMany()
+                        .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Author");
+
+                    b.Navigation("Club");
+                });
+
             modelBuilder.Entity("BicycleRacing.Database.Entities.ProfileImage", b =>
                 {
                     b.HasOne("BicycleRacing.Database.Entities.User", null)
@@ -419,6 +543,16 @@ namespace BicycleRacing.Database.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BicycleRacing.Database.Entities.Race", b =>
+                {
+                    b.HasOne("BicycleRacing.Database.Entities.Club", "Club")
+                        .WithMany("Races")
+                        .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
+
+                    b.Navigation("Club");
                 });
 
             modelBuilder.Entity("BicycleRacing.Database.Entities.RaceBanner", b =>
@@ -547,6 +681,13 @@ namespace BicycleRacing.Database.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BicycleRacing.Database.Entities.Club", b =>
+                {
+                    b.Navigation("Memberships");
+
+                    b.Navigation("Races");
+                });
+
             modelBuilder.Entity("BicycleRacing.Database.Entities.Race", b =>
                 {
                     b.Navigation("Scores");
@@ -554,6 +695,8 @@ namespace BicycleRacing.Database.Migrations
 
             modelBuilder.Entity("BicycleRacing.Database.Entities.User", b =>
                 {
+                    b.Navigation("ClubMemberships");
+
                     b.Navigation("Scores");
                 });
 #pragma warning restore 612, 618

@@ -1,22 +1,16 @@
-using System.Text;
 using System.Text.Encodings.Web;
 using BicycleRacing.Api.Models;
-using BicycleRacing.Database.Entities;
+using BicycleRacing.Services;
+using BicycleRacing.Services.Models;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.WebUtilities;
 
 namespace BicycleRacing.Api.Controllers;
 
 [AllowAnonymous]
 [AutoValidateAntiforgeryToken]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public class AccountController(
-    UserManager<User> userManager,
-    SignInManager<User> signInManager,
-    IEmailSender emailSender) : Controller
+public class AccountController(AccountService accService) : Controller
 {
     [HttpGet("enter-account")]
     public IActionResult EnterAccount(string? returnUrl = null)
@@ -73,22 +67,13 @@ public class AccountController(
         var errors = ModelState[field]?.Errors.Select(error => error.ErrorMessage).ToList() ?? [];
         if (errors.Count == 0)
         {
-            switch (field)
+            errors.AddRange(field switch
             {
-                case "Signup.Username" when await userManager.FindByNameAsync(input.Username) is not null:
-                    errors.Add("This username is already taken.");
-                    break;
-                case "Signup.Email" when await userManager.FindByEmailAsync(input.Email) is not null:
-                    errors.Add("This email address is already taken.");
-                    break;
-                case "Signup.Password":
-                    foreach (var validator in userManager.PasswordValidators)
-                    {
-                        var result = await validator.ValidateAsync(userManager, new User(), input.Password);
-                        errors.AddRange(result.Errors.Select(error => error.Description));
-                    }
-                    break;
-            }
+                "Signup.Username" => await accService.ValidateSignupUsernameAsync(input.Username),
+                "Signup.Email" => await accService.ValidateSignupEmailAsync(input.Email),
+                "Signup.Password" => await accService.ValidateSignupPasswordAsync(input.Password),
+                _ => []
+            });
         }
 
         return Json(errors.Count == 0 ? (object)true : HtmlEncoder.Default.Encode(string.Join(" ", errors)));
@@ -96,8 +81,14 @@ public class AccountController(
 
     private async Task<IActionResult> SignupAsync(EnterAccountViewModel model)
     {
-        var user = new User { UserName = model.Signup.Username, Email = model.Signup.Email };
-        var result = await userManager.CreateAsync(user, model.Signup.Password);
+        var result = await accService.SignupAsync(new SignupRequest
+        {
+            Username = model.Signup.Username,
+            Email = model.Signup.Email,
+            Password = model.Signup.Password
+        }, (userId, code) => Url.Page("/Account/ConfirmEmail", pageHandler: null,
+            values: new { area = "Identity", userId, code, returnUrl = model.ReturnUrl },
+            protocol: Request.Scheme)!);
         if (!result.Succeeded)
         {
             foreach (var error in result.Errors)
@@ -114,15 +105,7 @@ public class AccountController(
             return IsAjaxRequest ? SignupValidationErrors() : View(nameof(EnterAccount), model);
         }
 
-        var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(
-            await userManager.GenerateEmailConfirmationTokenAsync(user)));
-        var callbackUrl = Url.Page("/Account/ConfirmEmail", pageHandler: null,
-            values: new { area = "Identity", userId = user.Id, code, returnUrl = model.ReturnUrl },
-            protocol: Request.Scheme)!;
-        await emailSender.SendEmailAsync(model.Signup.Email, "Confirm your email",
-            $"Confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
-
-        if (userManager.Options.SignIn.RequireConfirmedAccount)
+        if (result.RequiresConfirmation)
         {
             if (IsAjaxRequest)
             {
@@ -136,7 +119,6 @@ public class AccountController(
                 new { area = "Identity", email = model.Signup.Email, returnUrl = model.ReturnUrl });
         }
 
-        await signInManager.SignInAsync(user, isPersistent: false);
         if (IsAjaxRequest)
         {
             if (!Url.IsLocalUrl(model.ReturnUrl))
@@ -150,19 +132,20 @@ public class AccountController(
 
     private async Task<IActionResult> LoginAsync(EnterAccountViewModel model)
     {
-        var user = await userManager.FindByEmailAsync(model.Login.Email);
-        var result = user is null
-            ? Microsoft.AspNetCore.Identity.SignInResult.Failed
-            : await signInManager.PasswordSignInAsync(user, model.Login.Password,
-                model.Login.RememberMe, lockoutOnFailure: true);
-        if (result.Succeeded)
+        var result = await accService.LoginAsync(new LoginRequest
+        {
+            Email = model.Login.Email,
+            Password = model.Login.Password,
+            RememberMe = model.Login.RememberMe
+        });
+        if (result == LoginOutcome.Succeeded)
             return LocalRedirect(model.ReturnUrl!);
 
-        if (result.RequiresTwoFactor)
+        if (result == LoginOutcome.RequiresTwoFactor)
             return RedirectToPage("/Account/LoginWith2fa",
                 new { area = "Identity", returnUrl = model.ReturnUrl, rememberMe = model.Login.RememberMe });
 
-        if (result.IsLockedOut)
+        if (result == LoginOutcome.LockedOut)
             ModelState.AddModelError(nameof(model.Login),
                 "This account is temporarily locked. Please try again later.");
         else

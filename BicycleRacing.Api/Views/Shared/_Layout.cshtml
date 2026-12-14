@@ -10,11 +10,16 @@
     <link rel="stylesheet" href="~/css/account-menu.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/BicycleRacing.Api.styles.css" asp-append-version="true" />
 </head>
-<body class="@(ViewData["FullScreen"] is true ? "fullscreen-page" : null)">
-    @if (ViewData["FullScreen"] is not true)
+@{
+    var fullScreen = ViewData["FullScreen"] is true;
+    var contentClass = fullScreen ? "fullscreen-container"
+        : ViewData["FullWidth"] is true ? "container-fluid" : "container";
+}
+<body class="@(fullScreen ? "fullscreen-page" : null)">
+    @if (!fullScreen)
     {
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow">
             <div class="container-fluid">
                 <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Dip_Dip</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
@@ -27,6 +32,12 @@
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
                         <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Race" asp-action="Discover">Races</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-dark" asp-area="" asp-controller="Clubs" asp-action="Browse">Clubs</a>
+                        </li>
+                        <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
                     </ul>
@@ -36,13 +47,13 @@
         </nav>
     </header>
     }
-    <div class="@(ViewData["FullScreen"] is true ? "fullscreen-container" : ViewData["FullWidth"] is true ? "container-fluid" : "container")">
-        <main role="main" class="@(ViewData["FullScreen"] is true ? null : "pb-3")">
+    <div class="@contentClass">
+        <main role="main" class="@(fullScreen ? null : "pb-3")">
             @RenderBody()
         </main>
     </div>
 
-    @if (ViewData["FullScreen"] is not true)
+    @if (!fullScreen)
     {
     <footer class="border-top footer text-muted">
         <div class="container">

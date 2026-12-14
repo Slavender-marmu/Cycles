@@ -1,0 +1,104 @@
+using BicycleRacing.Database;
+using BicycleRacing.Database.Entities;
+using BicycleRacing.Database.Enums;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace BicycleRacing.Api.Development;
+
+internal static class ClubDevelopmentSeed
+{
+    private const string OrganizerId = "03127424-8b12-4369-b03c-064c8ccd748a";
+    private const string RiderId = "a9152c49-8e04-4685-93ee-1e99955d1f58";
+    private const string Password = "ClubDemo!2026";
+    private const string RoadClubName = "Demo Road Club";
+    private const string GravelClubName = "Demo Gravel Club";
+    private const string DraftName = "Demo Road Draft";
+
+    public static async Task SeedAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+        await database.Database.MigrateAsync();
+        await using var transaction = await database.Database.BeginTransactionAsync();
+
+        var organizer = await GetOrCreateUserAsync(users, OrganizerId, "demo_club_organizer",
+            "club-organizer@example.test", "Demo Organizer");
+        var rider = await GetOrCreateUserAsync(users, RiderId, "demo_club_rider",
+            "club-rider@example.test", "Demo Rider");
+
+        if (!await database.Clubs.AnyAsync(club => club.Name == RoadClubName))
+        {
+            var roadClub = new Club
+            {
+                Name = RoadClubName,
+                Description = "A sample club with races and chat.",
+                Memberships =
+                [
+                    new ClubMembership { User = organizer, Role = ClubRole.Owner },
+                    new ClubMembership { User = rider }
+                ]
+            };
+
+            var open = CreateRace("Demo Road Open", RaceStatus.RegistrationOpen, now.AddDays(14), organizer);
+            var pending = CreateRace("Demo Road Awaiting Results", RaceStatus.RegistrationClosed, now.AddDays(-1), organizer);
+            pending.Participants.Add(rider);
+            var complete = CreateRace("Demo Road Results", RaceStatus.Completed, now.AddDays(-3), organizer);
+            complete.Participants = [organizer, rider];
+            complete.Scores =
+            [
+                new Score { User = rider, Placement = 1, Time = TimeSpan.FromMinutes(42) },
+                new Score { User = organizer, Placement = 2, Time = TimeSpan.FromMinutes(45) }
+            ];
+            roadClub.Races = [open, pending, complete];
+
+            database.ClubMessages.AddRange(
+                new ClubMessage { Club = roadClub, Author = organizer, Text = "Welcome to the Demo Road Club!", SentAt = now.AddMinutes(-10) },
+                new ClubMessage { Club = roadClub, Author = rider, Text = "See you at the next race.", SentAt = now.AddMinutes(-5) });
+        }
+
+        if (!await database.Clubs.AnyAsync(club => club.Name == GravelClubName))
+        {
+            database.Clubs.Add(new Club
+            {
+                Name = GravelClubName,
+                Description = "Join this club to try the membership controls.",
+                Memberships = [new ClubMembership { User = organizer, Role = ClubRole.Owner }]
+            });
+        }
+
+        if (!await database.Races.AnyAsync(race => race.Name == DraftName && race.Organizers.Any(user => user.Id == OrganizerId)))
+            database.Races.Add(CreateRace(DraftName, RaceStatus.Draft, now.AddDays(21), organizer));
+
+        await database.SaveChangesAsync();
+        await transaction.CommitAsync();
+        Console.WriteLine("Clubs development data is ready.");
+    }
+
+    private static async Task<User> GetOrCreateUserAsync(UserManager<User> users, string id, string username, string email,
+        string displayName)
+    {
+        var existing = await users.FindByIdAsync(id);
+        if (existing is not null)
+            return existing;
+
+        var user = new User { Id = id, UserName = username, Email = email, EmailConfirmed = true, DisplayName = displayName };
+        var result = await users.CreateAsync(user, Password);
+        if (!result.Succeeded)
+            throw new InvalidOperationException($"Could not create {email}: {string.Join(", ", result.Errors.Select(error => error.Description))}");
+
+        return user;
+    }
+
+    private static Race CreateRace(string name, RaceStatus status, DateTimeOffset start, User organizer) => new()
+    {
+        Name = name,
+        Category = RaceCategory.Road,
+        Status = status,
+        StartDate = start,
+        EndDate = start.AddHours(2),
+        Organizers = [organizer]
+    };
+}

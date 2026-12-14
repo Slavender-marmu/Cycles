@@ -1,15 +1,23 @@
 @model RaceInputModel
 @using BicycleRacing.Database.Enums
+@{
+    var inlineSchedule = ViewData["InlineRaceSchedule"] is true;
+    var scheduleHelpId = inlineSchedule ? null : "race-time-help";
+}
 
 <fieldset class="race-details mb-4">
     <legend>Race details</legend>
     <div class="mb-3">
         <label asp-for="BannerImage" class="form-label"></label>
-        <div class="race-banner-upload-preview mb-3" hidden data-race-banner-preview>
-            <img alt="Selected race banner" class="img-fluid rounded" />
+        <div class="race-banner-upload-preview mb-3" hidden="@(Model.ExistingBannerUrl is null)" data-race-banner-preview>
+            <img src="@Model.ExistingBannerUrl" alt="Race banner preview" class="img-fluid rounded"
+                 style="width: 100%; aspect-ratio: 3 / 1; object-fit: cover;" />
         </div>
         <input asp-for="BannerImage" type="file" accept="image/png,image/jpeg,image/webp" class="form-control" aria-describedby="race-banner-help" data-race-banner-upload />
-        <p id="race-banner-help" class="form-text">PNG, JPEG, or WebP, up to 4 MB. A wide image works best. Leave blank to use the default banner.</p>
+        <p id="race-banner-help" class="form-text">
+            PNG, JPEG, or WebP, up to 4 MB. A wide image works best.
+            @(Model.ExistingBannerUrl is null ? "Leave blank to use the default banner." : "Leave blank to keep the current banner.")
+        </p>
         <span asp-validation-for="BannerImage" class="text-danger"></span>
     </div>
     <div class="mb-3">
@@ -24,7 +32,7 @@
     </div>
 </fieldset>
 
-<fieldset class="race-descriptions mb-4">
+<fieldset class="race-descriptions @(inlineSchedule ? "mb-0" : "mb-4")">
     <legend>About the race</legend>
     <div class="mb-3">
         <label asp-for="WhatDescription" class="form-label"></label>
@@ -48,18 +56,21 @@
     </div>
 </fieldset>
 
-<fieldset class="race-schedule mb-4">
-    <legend>Schedule</legend>
-    <p id="race-time-help" class="text-muted">Enter all times in UTC. The end date is optional.</p>
+<fieldset class="race-schedule mb-4" aria-label="@(inlineSchedule ? "Race schedule" : null)">
+    @if (scheduleHelpId is not null)
+    {
+        <legend>Schedule</legend>
+        <p id="@scheduleHelpId" class="text-muted">Enter all times in UTC. The end date is optional.</p>
+    }
     <div class="row">
         <div class="col-md-6 mb-3">
             <label asp-for="StartDate" class="form-label"></label>
-            <input asp-for="StartDate" type="datetime-local" class="form-control" aria-describedby="race-time-help" />
+            <input asp-for="StartDate" type="datetime-local" class="form-control" aria-describedby="@scheduleHelpId" />
             <span asp-validation-for="StartDate" class="text-danger"></span>
         </div>
         <div class="col-md-6 mb-3">
             <label asp-for="EndDate" class="form-label"></label>
-            <input asp-for="EndDate" type="datetime-local" class="form-control" aria-describedby="race-time-help" />
+            <input asp-for="EndDate" type="datetime-local" class="form-control" aria-describedby="@scheduleHelpId" />
             <span asp-validation-for="EndDate" class="text-danger"></span>
         </div>
     </div>

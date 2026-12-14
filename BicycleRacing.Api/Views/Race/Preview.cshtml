@@ -1,38 +1,93 @@
+@using BicycleRacing.Database.Enums
 @model RacePreviewViewModel
 @{
     ViewData["Title"] = Model.Name;
     ViewData["FullWidth"] = true;
+    ViewData["InlineRaceSchedule"] = true;
 }
 
 <link rel="stylesheet" href="~/css/race-page.css" asp-append-version="true" />
+@if (Model.Editor is not null)
+{
+    <link rel="stylesheet" href="~/css/workspace-controls.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/race-workspace.css" asp-append-version="true" />
+}
 
-<article class="race-page" aria-labelledby="race-title">
-    <div class="race-banner">
-        @if (Model.BannerUrl is not null)
-        {
-            <img src="@Model.BannerUrl" alt="Race banner" />
-        }
-    </div>
-
-    <div class="race-page-details">
-        <header class="race-page-header">
-            <h1 id="race-title" class="race-title">@Model.Name</h1>
-            @* Add future skill-level and featured badges to this row. *@
-            <div class="race-tags" aria-label="Race tags">
-                <span class="badge bg-secondary race-tag">@Html.DisplayFor(model => model.Category)</span>
-                <span class="badge bg-secondary race-tag">@Html.DisplayFor(model => model.Status)</span>
+<div class="race-workspace workspace-controls" data-race-workspace data-open-editor="@Model.OpenEditor.ToString().ToLowerInvariant()">
+    <div id="race-preview" class="race-preview-layer" data-race-panel="preview">
+        <article class="race-page" aria-labelledby="race-title">
+            <div class="race-banner">
+                <img src="@Model.BannerUrl" alt="Race banner" data-race-preview-banner hidden="@(Model.BannerUrl is null)" />
             </div>
-        </header>
 
-        <partial name="_RaceDescriptions" model="Model" />
+            <div class="race-page-details">
+                <header class="race-page-header">
+                    <h1 id="race-title" class="race-title" data-race-field="name">@Model.Name</h1>
+                    <div class="race-tags" aria-label="Race tags">
+                        <span class="badge bg-secondary race-tag" data-race-field="categoryLabel">@Model.CategoryLabel</span>
+                        <span class="badge bg-secondary race-tag" data-race-field="statusLabel">@Model.StatusLabel</span>
+                    </div>
+                </header>
 
-        <footer class="race-page-footer">
-            <p>Draft preview · Only organizers can view this page.</p>
-            <a asp-controller="Home" asp-action="Index">Back to home</a>
-        </footer>
+                <partial name="_RaceDescriptions" model="Model" />
+
+                <footer class="race-page-footer">
+                    @if (Model.ClubId.HasValue && Model.Status != RaceStatus.Draft)
+                    {
+                        <a asp-action="ClubTools" asp-route-id="@Model.Id">Club race tools</a>
+                    }
+                    else if (Model.Status == RaceStatus.Draft)
+                    {
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <p class="mb-0">Draft preview · Only organizers can view this page.</p>
+                            @if (Model.Editor is not null && Model.ClubId is null)
+                            {
+                                <form asp-action="Publish" asp-route-id="@Model.Id" method="post" class="ms-auto">
+                                    <button type="submit" class="btn btn-primary btn-sm">Publish</button>
+                                </form>
+                            }
+                        </div>
+                    }
+                    <a asp-controller="Home" asp-action="Index">Back to home</a>
+                </footer>
+            </div>
+        </article>
     </div>
-</article>
+
+    @if (Model.Editor is not null)
+    {
+        <section id="race-edit-panel" class="race-editor" data-race-panel="edit" aria-labelledby="race-edit-title">
+            <div class="race-editor-inner">
+                <header class="race-editor-heading">
+                    <h2 id="race-edit-title" tabindex="-1">Edit race</h2>
+                    <span class="workspace-save-state" data-save-state role="status" aria-live="polite" aria-atomic="true"></span>
+                </header>
+                <div class="race-editor-scroll">
+                    <form asp-action="Update" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data"
+                          class="race-form" data-account-form>
+                        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                        <div data-form-error class="text-danger" role="alert"></div>
+                        <partial name="_RaceFields" model="Model.Editor" />
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <button type="submit" class="btn btn-primary">Save changes</button>
+                            <span data-form-status class="text-success" role="status"></span>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+        <partial name="_WorkspaceRail" model='new WorkspaceRailViewModel("edit", "race-edit-panel", "Edit", "race-edit-rail", WorkspaceRailIcon.Edit, "Edit race")' />
+        <partial name="_WorkspaceRail" model='new WorkspaceRailViewModel("preview", "race-preview", "Preview", "race-preview-rail", WorkspaceRailIcon.Back, Hidden: true)' />
+    }
+</div>
 
 @section Scripts {
     <script src="~/js/race-page.js" asp-append-version="true"></script>
+    @if (Model.Editor is not null)
+    {
+        <partial name="_ValidationScriptsPartial" />
+        <script src="~/js/race-workspace.js" asp-append-version="true"></script>
+        <script src="~/js/race-form.js" asp-append-version="true"></script>
+        <script src="~/js/account-forms.js" asp-append-version="true"></script>
+    }
 }

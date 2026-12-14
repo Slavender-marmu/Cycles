@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using BicycleRacing.Database;
+using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
 using BicycleRacing.Services;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +15,76 @@ namespace BicycleRacing.Tests;
 
 public partial class EnterAccountTests
 {
+    [Fact]
+    public async Task OrganizerCanPublishADraftForEveryoneToFindAndView()
+    {
+        using var app = new AccountApplication();
+        using var organizerClient = await SignedInRaceClientAsync(app);
+        using var anonymous = app.CreateAccountClient();
+        var fields = RaceFields();
+        fields["Name"] = "Open road race";
+        var created = await UploadRaceAsync(organizerClient, fields, ProfilePng);
+        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+        var racePath = created.Headers.Location!.OriginalString;
+        var publishPath = racePath + "/Publish";
+
+        var draft = await organizerClient.GetStringAsync(racePath);
+        Assert.Contains("Draft preview", draft);
+        Assert.Contains($"action=\"{publishPath}\"", draft);
+        Assert.DoesNotContain("Open road race", await organizerClient.GetStringAsync("/Races"));
+        Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync(racePath)).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await anonymous.PostAsync(publishPath, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await organizerClient.PostAsync(publishPath, null)).StatusCode);
+
+        await CreateOtherSettingsUserAsync(app);
+        using var otherClient = app.CreateAccountClient();
+        var login = LoginFields();
+        login["Login.Email"] = "other@example.com";
+        Assert.Equal(HttpStatusCode.Redirect, (await SubmitAsync(otherClient, login)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            await ClubPostAsync(otherClient, publishPath, await ClubRequestTokenAsync(otherClient)));
+
+        using var scope = app.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var organizer = await database.Users.SingleAsync(user => user.Email == "rider@example.com");
+        var draftRace = await database.Races.AsNoTracking().SingleAsync();
+        Assert.Equal(RaceStatus.Draft, draftRace.Status);
+        var club = new Club
+        {
+            Name = "Private cycling club",
+            Memberships = [new ClubMembership { User = organizer, Role = ClubRole.Owner }]
+        };
+        var clubRace = new Race
+        {
+            Name = "Club-only race", Club = club, Organizers = [organizer],
+            Status = RaceStatus.RegistrationOpen, StartDate = DateTimeOffset.UtcNow.AddDays(1)
+        };
+        database.Races.Add(clubRace);
+        await database.SaveChangesAsync();
+
+        var organizerToken = await ClubRequestTokenAsync(organizerClient);
+        Assert.Equal(HttpStatusCode.Redirect, await ClubPostAsync(organizerClient, publishPath, organizerToken));
+        Assert.Equal(HttpStatusCode.Redirect, await ClubPostAsync(organizerClient, publishPath, organizerToken));
+        Assert.Equal(RaceStatus.Scheduled, (await database.Races.AsNoTracking().SingleAsync(race => race.Id == draftRace.Id)).Status);
+
+        var discovery = await anonymous.GetStringAsync("/Races");
+        Assert.Contains($"href=\"{racePath}\"", discovery);
+        Assert.Contains("Open road race", discovery);
+        Assert.DoesNotContain("Club-only race", discovery);
+        Assert.DoesNotContain("Club-only race", await otherClient.GetStringAsync("/Races"));
+        Assert.Contains("Club-only race", await organizerClient.GetStringAsync("/Races"));
+        Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync($"/Race/{clubRace.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/Race/{clubRace.Id}")).StatusCode);
+
+        var preview = await anonymous.GetStringAsync(racePath);
+        Assert.Contains("Open road race", preview);
+        Assert.Contains("Scheduled", preview);
+        Assert.DoesNotContain("Draft preview", preview);
+        Assert.DoesNotContain(publishPath, preview);
+        Assert.Contains("Open road race", await otherClient.GetStringAsync(racePath));
+        Assert.Equal(ProfilePng, await anonymous.GetByteArrayAsync(racePath + "/Banner"));
+    }
+
     [Fact]
     public async Task RaceBannerAndFourDescriptionsPersistAndRenderInTheirOwnPanels()
     {
@@ -62,6 +134,103 @@ public partial class EnterAccountTests
     }
 
     [Fact]
+    public async Task RaceOrganizerCanSaveThePreviewEditorAndReplaceItsBanner()
+    {
+        using var app = new AccountApplication();
+        using var client = await SignedInRaceClientAsync(app);
+        var fields = RaceFields();
+        var created = await UploadRaceAsync(client, fields, ProfilePng);
+        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+        var previewPath = created.Headers.Location!.OriginalString;
+        var html = await client.GetStringAsync(previewPath);
+        Assert.DoesNotContain("<legend>Schedule</legend>", html);
+        Assert.DoesNotContain("race-time-help", html);
+        Assert.Contains("data-workspace-open=\"edit\"", html);
+        Assert.Contains("data-workspace-open=\"preview\"", html);
+        Assert.Contains("aria-label=\"Preview\"", html);
+        Assert.Contains($"action=\"{previewPath}/Edit\"", html);
+        Assert.Contains($"value=\"{fields["Name"]}\"", html);
+        Assert.Contains("Leave blank to keep the current banner.", html);
+
+        fields["Name"] = "Updated race";
+        fields["Category"] = ((int)RaceCategory.Gravel).ToString();
+        fields["StartDate"] = "2026-12-10T11:45";
+        fields.Remove("EndDate");
+        fields["WhatDescription"] = "New route details";
+        var saved = await SubmitPreviewEditorAsync(client, previewPath, fields);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using var payload = JsonDocument.Parse(await saved.Content.ReadAsStringAsync());
+        var raceUpdate = payload.RootElement.GetProperty("race");
+        Assert.Equal("Updated race", raceUpdate.GetProperty("name").GetString());
+        Assert.Equal("Gravel", raceUpdate.GetProperty("categoryLabel").GetString());
+        Assert.Equal("Not set", raceUpdate.GetProperty("endDateLabel").GetString());
+        Assert.Equal("New route details", raceUpdate.GetProperty("whatDescription").GetString());
+        Assert.Equal(ProfilePng, await client.GetByteArrayAsync(previewPath + "/Banner"));
+        Assert.Contains("New route details", await client.GetStringAsync(previewPath));
+
+        var invalid = await SubmitPreviewEditorAsync(client, previewPath, fields, [1, 2, 3], "image/png");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, invalid.StatusCode);
+        Assert.Contains("BannerImage", await invalid.Content.ReadAsStringAsync());
+        Assert.Equal(ProfilePng, await client.GetByteArrayAsync(previewPath + "/Banner"));
+
+        byte[] replacement = [0xff, 0xd8, 0xff, 0xd9];
+        var updatedBanner = await SubmitPreviewEditorAsync(client, previewPath, fields, replacement, "image/jpeg");
+        Assert.Equal(HttpStatusCode.OK, updatedBanner.StatusCode);
+        using var bannerPayload = JsonDocument.Parse(await updatedBanner.Content.ReadAsStringAsync());
+        var bannerUrl = bannerPayload.RootElement.GetProperty("race").GetProperty("bannerUrl").GetString();
+        Assert.Contains("?version=", bannerUrl);
+        Assert.Equal(replacement, await client.GetByteArrayAsync(bannerUrl));
+
+        using var scope = app.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var race = await database.Races.Include(race => race.Organizers).SingleAsync();
+        Assert.Equal("Updated race", race.Name);
+        Assert.Equal(new DateTimeOffset(2026, 12, 10, 11, 45, 0, TimeSpan.Zero), race.StartDate);
+        Assert.Null(race.EndDate);
+        Assert.Equal(RaceStatus.Draft, race.Status);
+        Assert.Single(race.Organizers);
+        Assert.Single(await database.RaceBanners.ToListAsync());
+    }
+
+    [Fact]
+    public async Task PublishedRaceMembersCanPreviewButOnlyAnOrganizerCanEdit()
+    {
+        using var app = new AccountApplication();
+        using var organizerClient = await SignedInRaceClientAsync(app);
+        await CreateOtherSettingsUserAsync(app);
+        using var memberClient = app.CreateAccountClient();
+        var login = LoginFields();
+        login["Login.Email"] = "other@example.com";
+        await SubmitAsync(memberClient, login);
+
+        using var scope = app.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var organizer = await database.Users.SingleAsync(user => user.Email == "rider@example.com");
+        var member = await database.Users.SingleAsync(user => user.Email == "other@example.com");
+        var club = new Club
+        {
+            Name = "Road club",
+            Memberships = [new ClubMembership { User = organizer, Role = ClubRole.Owner }, new ClubMembership { User = member }]
+        };
+        var race = new Race
+        {
+            Name = "Club race", Club = club, Organizers = [organizer],
+            Status = RaceStatus.RegistrationOpen, StartDate = DateTimeOffset.UtcNow.AddDays(1)
+        };
+        database.Races.Add(race);
+        await database.SaveChangesAsync();
+
+        var previewPath = $"/Race/{race.Id}";
+        Assert.DoesNotContain("data-workspace-open=\"edit\"", await memberClient.GetStringAsync(previewPath));
+        Assert.Contains("data-workspace-open=\"edit\"", await organizerClient.GetStringAsync(previewPath));
+        Assert.Equal(HttpStatusCode.BadRequest, (await organizerClient.PostAsync(previewPath + "/Edit",
+            new FormUrlEncodedContent(RaceFields()))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SubmitPreviewEditorAsync(memberClient, previewPath, RaceFields(),
+            tokenPage: "/Race/Edit")).StatusCode);
+        Assert.Equal("Club race", (await database.Races.AsNoTracking().SingleAsync()).Name);
+    }
+
+    [Fact]
     public async Task RaceDescriptionPromptsAreTextareaPlaceholders()
     {
         using var app = new AccountApplication();
@@ -69,6 +238,7 @@ public partial class EnterAccountTests
         var html = await client.GetStringAsync("/Race/Edit");
         Assert.Contains("enctype=\"multipart/form-data\"", html);
         Assert.Contains("name=\"BannerImage\"", html);
+        Assert.Contains("<legend>Schedule</legend>", html);
         foreach (var question in new[] { "What", "Who", "Where", "When" })
         {
             var textarea = Regex.Match(html, $"<textarea[^>]*name=\"{question}Description\"[^>]*>").Value;
@@ -364,5 +534,26 @@ public partial class EnterAccountTests
         bytes.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         content.Add(bytes, "BannerImage", "banner.dat");
         return await client.PostAsync("/Race/Edit", content);
+    }
+
+    private static async Task<HttpResponseMessage> SubmitPreviewEditorAsync(HttpClient client, string path,
+        Dictionary<string, string> fields, byte[]? banner = null, string? contentType = null, string? tokenPage = null)
+    {
+        var html = await client.GetStringAsync(tokenPage ?? path);
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent(WebUtility.HtmlDecode(Regex.Match(html,
+            "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value)), "__RequestVerificationToken");
+        foreach (var field in fields)
+            form.Add(new StringContent(field.Value), field.Key);
+        if (banner is not null)
+        {
+            var file = new ByteArrayContent(banner);
+            file.Headers.ContentType = new MediaTypeHeaderValue(contentType!);
+            form.Add(file, "BannerImage", "banner");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, path + "/Edit") { Content = form };
+        request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+        return await client.SendAsync(request);
     }
 }

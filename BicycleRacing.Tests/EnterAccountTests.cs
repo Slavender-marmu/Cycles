@@ -139,6 +139,35 @@ public partial class EnterAccountTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SignupSignsInImmediatelyWhenConfirmationIsDisabled(bool ajax)
+    {
+        using var app = new AccountApplication(requireConfirmedAccount: false);
+        using var client = app.CreateAccountClient();
+        var fields = SignupFields();
+        fields["returnUrl"] = "/Home/Privacy";
+        var response = await SubmitAsync(client, fields, ajax: ajax);
+
+        if (ajax)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.Equal("/Home/Privacy", body.GetProperty("redirectUrl").GetString());
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.Equal("/Home/Privacy", response.Headers.Location?.OriginalString);
+        }
+
+        Assert.Contains("Set-Cookie", response.Headers.Select(header => header.Key));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Identity/Account/Manage")).StatusCode);
+        Assert.Equal("rider@example.com", app.Email.Recipient);
+        Assert.Contains("/Identity/Account/ConfirmEmail", app.Email.Body);
+    }
+
+    [Theory]
     [InlineData("Login")]
     [InlineData("Register")]
     public async Task LegacyPagesRedirectToEnterAccountAndPreserveReturnUrl(string page)
@@ -516,7 +545,7 @@ public partial class EnterAccountTests
         return $"/Identity/Account/ConfirmEmail?userId={user.Id}&code={code}";
     }
 
-    private sealed class AccountApplication : WebApplicationFactory<Program>
+    private sealed class AccountApplication(bool requireConfirmedAccount = true) : WebApplicationFactory<Program>
     {
         private readonly SqliteConnection connection = new("Data Source=:memory:");
         public CapturingEmailSender Email { get; } = new();
@@ -532,6 +561,8 @@ public partial class EnterAccountTests
                 services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(connection));
                 services.RemoveAll<IEmailSender>();
                 services.AddSingleton<IEmailSender>(Email);
+                services.Configure<IdentityOptions>(options =>
+                    options.SignIn.RequireConfirmedAccount = requireConfirmedAccount);
             });
         }
 

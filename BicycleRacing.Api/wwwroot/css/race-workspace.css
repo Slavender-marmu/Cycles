@@ -1,0 +1,140 @@
+.race-workspace {
+    --rail-width: clamp(5.5rem, 11vw, 9.5rem);
+    --rail-position: fixed;
+    --rail-layer: 26;
+    --toolbar-height: 4.5rem;
+    --editor-background: #f0f4f8;
+}
+
+.race-workspace.is-enhanced .race-preview-layer {
+    padding-left: var(--rail-width);
+}
+
+.race-edit-rail {
+    left: 0;
+    --rail-color: #3c5267;
+    --rail-background: #d7e3ed;
+    --rail-border-color: #bacbda;
+    --rail-panel-background: var(--editor-background);
+}
+
+.race-preview-rail {
+    right: 0;
+    --rail-color: #56616b;
+    --rail-background: #f8f9fb;
+    --rail-border-color: #d0d7dd;
+}
+
+.race-workspace.is-enhanced .workspace-rail[aria-hidden="true"] {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition-delay: 0s, var(--reveal-duration);
+}
+
+.race-workspace.is-enhanced .workspace-rail {
+    inset-block-end: var(--race-footer-inset, 0px);
+}
+
+.race-editor {
+    background: var(--editor-background);
+    color: #22312c;
+}
+
+.race-editor-inner {
+    max-width: 900px;
+    margin-inline: auto;
+    padding: 1.5rem;
+}
+
+.race-editor-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .85rem;
+    padding-bottom: 1rem;
+}
+
+.race-editor-heading h2 {
+    margin: 0;
+    font-weight: 650;
+    letter-spacing: -.035em;
+}
+
+.race-editor .race-descriptions {
+    margin-top: 0;
+}
+
+/* Development can serve fresh styles while an older Razor view is still running. */
+.race-editor .race-descriptions:has(+ .race-schedule #race-time-help) {
+    margin-bottom: 0 !important;
+}
+
+.race-editor .race-schedule legend,
+.race-editor #race-time-help {
+    display: none;
+}
+
+.race-editor .race-schedule .row {
+    --bs-gutter-x: .75rem;
+}
+
+.race-editor .input-validation-error {
+    border-color: #b02a37;
+}
+
+/* Keep the viewport width fixed while the sweep locks background scrolling. */
+html:has(.race-workspace.is-enhanced) {
+    scrollbar-gutter: stable;
+}
+
+html.race-editor-open {
+    overflow: hidden;
+}
+
+.race-workspace.is-enhanced .race-editor {
+    position: fixed;
+    z-index: 25;
+    inset: var(--toolbar-offset, var(--toolbar-height)) 0 var(--race-footer-inset, 0px);
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path var(--reveal-duration) var(--reveal-easing);
+    overflow: hidden;
+}
+
+.race-workspace.is-enhanced[data-side="edit"] .race-editor {
+    clip-path: inset(0);
+}
+
+.race-workspace.is-enhanced .race-editor-inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.5rem calc(var(--rail-width) + 1.5rem) 0 1.5rem;
+}
+
+.race-workspace.is-enhanced .race-editor-scroll {
+    flex: 1;
+    min-height: 0;
+    margin-inline: -.375rem;
+    padding: .375rem .375rem 1.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: .5rem;
+}
+
+@media (max-width: 767px) {
+    .race-workspace {
+        --rail-width: 3.25rem;
+    }
+
+    .race-workspace.is-enhanced .race-editor-inner {
+        padding: 1rem calc(var(--rail-width) + .75rem) 0 .75rem;
+    }
+}
+
+@media (min-width: 576px) and (max-width: 767px) {
+    .race-workspace.is-enhanced .race-page {
+        width: calc(100% - 290px);
+        margin-left: .5rem;
+    }
+}

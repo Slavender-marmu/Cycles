@@ -1,15 +1,23 @@
+using BicycleRacing.Api.Development;
 using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+const string seedClubsArgument = "--seed-clubs";
+var seedClubs = args.Contains(seedClubsArgument, StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(seedClubs ? args.Where(arg => arg != seedClubsArgument).ToArray() : args);
 
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 builder.Services.AddBicycleRacingDatabase(connectionString);
 builder.Services.AddScoped<FriendshipService>();
+builder.Services.AddScoped<ClubService>();
+builder.Services.AddScoped<ClubChatService>();
 builder.Services.AddScoped<ProfileImageService>();
+builder.Services.AddScoped<RaceService>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddDefaultIdentity<User>(options =>
@@ -22,6 +30,15 @@ builder.Services.ConfigureApplicationCookie(options => options.LoginPath = "/ent
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
+
+if (seedClubs)
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("The Clubs seed command requires the Development environment.");
+
+    await ClubDevelopmentSeed.SeedAsync(app.Services);
+    return;
+}
 
 if (app.Environment.IsDevelopment())
 {

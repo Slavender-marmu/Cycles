@@ -1,0 +1,23 @@
+@model WorkspaceRailViewModel
+
+<button type="button" class="workspace-rail @Model.CssClass" data-workspace-open="@Model.Destination"
+        aria-controls="@Model.PanelId" aria-label="@(Model.AccessibleLabel ?? Model.Label)" hidden="@Model.Hidden">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        @switch (Model.Icon)
+        {
+            case WorkspaceRailIcon.Edit:
+                <path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15Z" />
+                break;
+            case WorkspaceRailIcon.Profile:
+                <circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                break;
+            case WorkspaceRailIcon.Options:
+                <path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3Z" /><circle cx="12" cy="12" r="3" />
+                break;
+            case WorkspaceRailIcon.Back:
+                <path d="m11 5-7 7 7 7M4 12h16" />
+                break;
+        }
+    </svg>
+    <span>@Model.Label</span>
+</button>

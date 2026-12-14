@@ -1,0 +1,83 @@
+@model ClubRaceToolsViewModel
+@{
+    ViewData["Title"] = Model.Race.Name;
+}
+
+<p><a asp-controller="Clubs" asp-action="ClubPage" asp-route-id="@Model.ClubId">Back to club</a></p>
+<h1>@Model.Race.Name</h1>
+<p><a asp-action="Preview" asp-route-id="@Model.Race.Id">Race preview</a></p>
+<p class="alert alert-info" data-club-feedback role="status" hidden></p>
+
+@if (Model.Standings is not null)
+{
+    <h2 class="h4">Standings</h2>
+    @if (Model.Standings.Count == 0)
+    {
+        <p>No results recorded.</p>
+    }
+    else
+    {
+        <table class="table table-sm">
+            <thead>
+                <tr><th scope="col">Place</th><th scope="col">Rider</th><th scope="col">Finishing time</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var score in Model.Standings)
+            {
+                <tr>
+                    <td>@score.Placement</td>
+                    <th scope="row">@(score.DisplayName ?? score.Username ?? "Rider")</th>
+                    <td>@score.Time.ToString("c")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+}
+else if (Model.Entrants is not null)
+{
+    <h2 class="h4">Record results</h2>
+    @if (Model.Entrants.Count == 0)
+    {
+        <p>No riders registered.</p>
+    }
+    else
+    {
+        <p>Enter a place and finishing time for each rider who finished. Leave both fields blank for other riders.</p>
+        <form asp-action="RecordResults" asp-route-id="@Model.Race.Id" method="post" data-club-action data-result-form data-reload>
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr><th scope="col">Rider</th><th scope="col">Place</th><th scope="col">Finishing time</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var rider in Model.Entrants)
+                    {
+                        var name = rider.DisplayName ?? rider.Username ?? "Rider";
+                        <tr data-rider-id="@rider.UserId">
+                            <th scope="row">@name</th>
+                            <td>
+                                <input class="form-control" type="number" min="1" step="1" name="placement"
+                                       aria-label="Place for @name" />
+                            </td>
+                            <td>
+                                <input class="form-control" name="time" placeholder="hh:mm:ss"
+                                       aria-label="Finishing time for @name" />
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <button class="btn btn-primary" type="submit">Save results and complete race</button>
+        </form>
+    }
+}
+else
+{
+    <p>Standings appear when the organizer posts results.</p>
+}
+
+@section Scripts {
+    <script src="~/js/club-playground.js" asp-append-version="true" defer></script>
+}

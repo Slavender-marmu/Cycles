@@ -8,12 +8,13 @@
     --options-background: #f1f3f8;
     --rail-width: 152px;
     --toolbar-height: 64px;
-    --reveal-duration: 420ms;
-    --reveal-easing: cubic-bezier(.65, 0, .35, 1);
     color: #22312c;
 }
 
 .account-toolbar {
+    position: sticky;
+    z-index: 8;
+    top: 0;
     display: flex;
     align-items: center;
     gap: 1.5rem;
@@ -45,8 +46,6 @@
 
 .account-workspace-shell:has(.is-enhanced) .account-toolbar {
     position: fixed;
-    z-index: 8;
-    top: 0;
     left: 0;
     right: 0;
 }
@@ -108,40 +107,6 @@
 
 .account-panel-heading .account-panel-title {
     margin: 0;
-}
-
-.account-save-state {
-    display: inline-block;
-    overflow: hidden;
-    max-width: 0;
-    padding: .3rem 0;
-    border: 0;
-    border-radius: .35rem;
-    opacity: 0;
-    transform: scaleX(0);
-    transform-origin: left center;
-    white-space: nowrap;
-    font-size: .75rem;
-    font-weight: 650;
-    line-height: 1.2;
-    transition: max-width 180ms ease, padding 180ms ease, transform 180ms ease, opacity 140ms ease;
-}
-
-.account-save-state[data-state] {
-    max-width: 6.5rem;
-    padding-inline: .65rem;
-    opacity: 1;
-    transform: scaleX(1);
-}
-
-.account-save-state[data-state="unsaved"] {
-    color: #fff;
-    background: #df0000;
-}
-
-.account-save-state[data-state="saved"] {
-    color: #fff;
-    background: #008000;
 }
 
 .account-options .settings-nav .nav-link {
@@ -264,55 +229,11 @@
     clip-path: inset(0);
 }
 
-.account-rail {
-    display: none;
-}
-
-.is-enhanced .account-rail {
-    position: absolute;
-    z-index: 7;
-    inset-block: var(--toolbar-offset, var(--toolbar-height)) 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    width: var(--rail-width);
-    padding: 1rem;
-    border: 0;
-    border-inline: 1px solid #bdc9c2;
-    border-radius: 0;
-    color: var(--account-customization-color);
-    background: var(--account-customization-background);
-    opacity: 1;
-    visibility: visible;
-    transition: opacity var(--reveal-duration) var(--reveal-easing), visibility 0s;
-}
-
-.is-enhanced .account-rail[hidden] {
-    display: none;
-}
-
-.account-rail svg {
-    width: 22px;
-    height: 22px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.account-rail span {
-    writing-mode: horizontal-tb;
-    white-space: nowrap;
-    font-size: .85rem;
-    font-weight: 600;
-    letter-spacing: .02em;
-}
-
 .account-rail-customization {
     --rail-panel-background: var(--customization-background);
+    --rail-color: var(--account-customization-color);
+    --rail-background: var(--account-customization-background);
+    --rail-border-color: #bdc9c2;
     left: 0;
 }
 
@@ -332,19 +253,19 @@
 
 .is-enhanced .account-rail-options {
     --rail-panel-background: var(--options-background);
+    --rail-color: var(--account-options-color);
+    --rail-background: var(--account-options-background);
+    --rail-border-color: #bac4d3;
     right: 0;
-    color: var(--account-options-color);
-    border-color: #bac4d3;
-    background: var(--account-options-background);
 }
 
 .is-enhanced .account-rail-profile {
     --rail-panel-background: var(--profile-background);
-    z-index: 6;
+    --rail-layer: 6;
+    --rail-color: var(--account-profile-color);
+    --rail-background: var(--account-profile-background);
+    --rail-border-color: #d0d7dd;
     left: calc(100% - var(--rail-width) * 2);
-    color: var(--account-profile-color);
-    border-color: #d0d7dd;
-    background: var(--account-profile-background);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -361,21 +282,6 @@
     visibility: visible;
     pointer-events: auto;
     transition-delay: 0s, 0s, 0s;
-}
-
-.is-enhanced .account-rail[aria-hidden="true"] {
-    border-inline-color: transparent;
-    background: var(--rail-panel-background);
-    filter: none;
-}
-
-.account-rail:hover {
-    filter: brightness(.96);
-}
-
-.account-rail:focus-visible {
-    outline: 3px solid #667a96;
-    outline-offset: -5px;
 }
 
 .profile-page {
@@ -534,19 +440,6 @@
         font-size: clamp(1.15rem, 4.8vw, 1.5rem);
     }
 
-    .account-save-state[data-state] {
-        padding-inline: .45rem;
-    }
-
-    .account-rail span {
-        writing-mode: vertical-rl;
-        font-size: .75rem;
-    }
-
-    .is-enhanced .account-rail {
-        padding-inline: .5rem;
-    }
-
     .is-enhanced .settings-layout {
         grid-template-rows: auto minmax(0, 1fr);
         gap: 1rem;
@@ -579,14 +472,4 @@
         font-size: 1.3rem;
     }
 
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .account-workspace-shell {
-        --reveal-duration: 0ms;
-    }
-
-    .account-save-state {
-        transition: none;
-    }
 }

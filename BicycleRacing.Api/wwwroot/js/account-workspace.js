@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const shell = workspace.closest(".account-workspace-shell");
     const panels = new Map([...workspace.querySelectorAll("[data-account-panel]")]
         .map(panel => [panel.dataset.accountPanel, panel]));
-    const controls = [...shell.querySelectorAll("[data-account-open]")];
+    const controls = [...shell.querySelectorAll("[data-workspace-open], [data-account-open]")];
     const customizationRail = workspace.querySelector(".account-rail-customization");
     const optionsRail = workspace.querySelector(".account-rail-options");
     const profileRail = workspace.querySelector(".account-rail-profile");
@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function updateRails(side) {
         for (const rail of rails) {
-            const destination = rail.dataset.accountOpen;
+            const destination = rail.dataset.workspaceOpen;
             const available = destination === "overview" ? side !== "overview" : destination !== side;
             rail.inert = !available;
             rail.setAttribute("aria-hidden", String(!available));
@@ -51,7 +51,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         const previousSide = activeSide;
-        if (previousSide !== side) workspace.dispatchEvent(new CustomEvent("account:leaving", {
+        if (previousSide !== side) workspace.dispatchEvent(new CustomEvent("workspace:leaving", {
+            bubbles: true,
             detail: { panel: panels.get(previousSide) }
         }));
         activeSide = side;
@@ -154,7 +155,7 @@ document.addEventListener("DOMContentLoaded", function () {
     controls.forEach(control => control.addEventListener("click", function (event) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        if (!transitioning) selectSide(control.dataset.accountOpen);
+        if (!transitioning) selectSide(control.dataset.workspaceOpen ?? control.dataset.accountOpen);
     }));
     window.addEventListener("hashchange", () => navigateToHash(true));
     reducedMotion.addEventListener("change", () => {

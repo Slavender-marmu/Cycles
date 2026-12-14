@@ -1,9 +1,3 @@
-/* Keep the navbar and its menus above the clipped wheel layer. */
-body > header {
-    position: relative;
-    z-index: 30;
-}
-
 .race-page {
     width: min(760px, calc(100% - 360px));
     min-height: calc(100svh - 150px);
@@ -63,7 +57,7 @@ body > header {
     --question-hover-color: #c3d1c7;
     --question-selected-color: #466252;
     position: fixed;
-    inset: 4.5rem 0 0;
+    inset: var(--toolbar-offset, 4.5rem) 0 0;
     z-index: 20;
     overflow: hidden;
     pointer-events: none;

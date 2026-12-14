@@ -35,6 +35,10 @@ public class Race
     [StringLength(4000)]
     public string? WhenDescription { get; set; }
 
+    public int? ClubId { get; set; }
+
+    public Club? Club { get; set; }
+
     public ICollection<User> Participants { get; set; } = [];
 
     public ICollection<User> Organizers { get; set; } = [];
