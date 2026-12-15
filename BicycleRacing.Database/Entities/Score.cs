@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Database.Entities;
 
-[Index(nameof(RaceId), nameof(UserId), IsUnique = true)]
 public class Score
 {
     public int Id { get; set; }
@@ -12,10 +11,9 @@ public class Score
 
     public Race Race { get; set; } = null!;
 
-    [Required]
-    public string UserId { get; set; } = string.Empty;
-    [DeleteBehavior(DeleteBehavior.Restrict)]
-    public User User { get; set; } = null!;
+    public string? UserId { get; set; }
+    [DeleteBehavior(DeleteBehavior.SetNull)]
+    public User? User { get; set; }
 
     [Range(1, int.MaxValue)]
     public int Placement { get; set; }

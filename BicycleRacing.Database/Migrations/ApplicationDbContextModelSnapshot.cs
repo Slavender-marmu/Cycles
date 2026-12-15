@@ -58,7 +58,9 @@ namespace BicycleRacing.Database.Migrations
                     b.Property<int>("Role")
                         .HasColumnType("int");
 
-                    b.HasKey("ClubId", "UserId").IsClustered(false);
+                    b.HasKey("ClubId", "UserId");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("ClubId", "UserId"), false);
 
                     b.HasIndex("ClubId")
                         .IsUnique()
@@ -227,7 +229,6 @@ namespace BicycleRacing.Database.Migrations
                         .HasColumnType("bigint");
 
                     b.Property<string>("UserId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
@@ -235,7 +236,8 @@ namespace BicycleRacing.Database.Migrations
                     b.HasIndex("UserId");
 
                     b.HasIndex("RaceId", "UserId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
 
                     b.ToTable("Scores");
                 });
@@ -304,7 +306,9 @@ namespace BicycleRacing.Database.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
-                        .HasDatabaseName("EmailIndex");
+                        .IsUnique()
+                        .HasDatabaseName("EmailIndex")
+                        .HasFilter("[NormalizedEmail] IS NOT NULL");
 
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
@@ -577,8 +581,7 @@ namespace BicycleRacing.Database.Migrations
                     b.HasOne("BicycleRacing.Database.Entities.User", "User")
                         .WithMany("Scores")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Race");
 

@@ -26,6 +26,8 @@ namespace BicycleRacing.Database
             base.OnModelCreating(builder);
 
             builder.Entity<User>().Property(user => user.DisplayName).IsUnicode(false);
+            builder.Entity<User>().HasIndex(user => user.NormalizedEmail)
+                .IsUnique().HasFilter("[NormalizedEmail] IS NOT NULL");
 
             builder.Entity<RaceBanner>().HasKey(image => image.RaceId);
             builder.Entity<RaceBanner>().HasOne(image => image.Race).WithOne()
@@ -96,6 +98,10 @@ namespace BicycleRacing.Database
                         friends.ToTable(table => table.HasCheckConstraint(
                             "CK_UserFriends_DifferentUsers", "[UserId] <> [FriendId]"));
                     });
+
+            // Multiple anonymous finishers can share a race after account deletion.
+            builder.Entity<Score>().HasIndex(score => new { score.RaceId, score.UserId })
+                .IsUnique().HasFilter("[UserId] IS NOT NULL");
 
             // Store elapsed ticks rather than SQL Server time, which is limited to 24 hours.
             builder.Entity<Score>()

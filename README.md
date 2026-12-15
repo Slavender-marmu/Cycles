@@ -50,6 +50,14 @@ Customization saves display name, bio (up to 160 characters), profile picture, a
 
 To add account sections, extend `_CustomizationPanel.cshtml` or `_OptionsPanel.cshtml` and the corresponding sidebar navigation. `_ProfilePanel.cshtml` renders the profile. Keep form input models and POST handlers in `AccountSettingsInputModels.cs` and `Manage/Index.cshtml.cs`; `account-forms.js` handles validation and background saves, including multipart uploads. The reveal is isolated in `account-workspace.css` and `account-workspace.js`; `account-profile.js` handles image previews and updates the saved profile after a successful save.
 
+## Account deletion
+
+Apply the `AccountDeletionAndUniqueEmail` migration before running the updated app. It requires unique non-null normalized emails and stops if duplicates already exist. Once a score has been anonymized, rolling back to a required account link is blocked.
+
+Use `UserManager<User>.DeleteAsync` for account deletion. The Identity store removes friendships and sole-organizer drafts in the same transaction as the account. Published races and shared drafts survive. Scores keep their time and placement and appear as **deleted user**.
+
+Each owned club passes to the earliest remaining member by `JoinedAt`, with ordinal user ID breaking ties. If nobody remains, the store unlinks surviving races and deletes the club and its chat history.
+
 ## Race drafts
 
 Choose **Organize a race** on the home page or open `/Race/Edit` while signed in. Enter a name, category, start date/time, and optional end date/time. Times are entered and displayed in UTC; the end must be on or after the start. An optional banner accepts PNG, JPEG, or WebP files up to 4 MB, with a local preview before upload. Four optional text boxes (up to 4,000 characters each) describe **What?**, **Who?**, **Where?**, and **When?**, with prompts shown as placeholders. Creating a draft assigns the signed-in user as an organizer and redirects to its preview at `/Race/{id}`. Drafts and their banners are only accessible to their organizers. Apply the `AddRaceBannerAndDescriptions` migration when updating an existing database.

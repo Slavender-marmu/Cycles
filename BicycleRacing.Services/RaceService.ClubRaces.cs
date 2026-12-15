@@ -132,7 +132,8 @@ public partial class RaceService
     {
         var standings = await PublishedClubRaces(userId)
             .Where(race => race.Id == raceId && race.Status == RaceStatus.Completed)
-            .Select(race => race.Scores.Select(score => new ClubRaceStanding(score.UserId, score.User.DisplayName, score.User.UserName,
+            .Select(race => race.Scores.Select(score => new ClubRaceStanding(score.UserId,
+                    score.User == null ? "deleted user" : score.User.DisplayName, score.User == null ? null : score.User.UserName,
                     score.Placement, score.Time)).ToList())
             .SingleOrDefaultAsync(cancellationToken);
 

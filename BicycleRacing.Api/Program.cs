@@ -25,6 +25,7 @@ builder.Services.AddDefaultIdentity<User>(options =>
         options.SignIn.RequireConfirmedAccount = true;
         options.User.RequireUniqueEmail = true;
     })
+    .AddUserStore<ApplicationUserStore>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
 builder.Services.ConfigureApplicationCookie(options => options.LoginPath = "/enter-account");
 builder.Services.AddControllersWithViews();

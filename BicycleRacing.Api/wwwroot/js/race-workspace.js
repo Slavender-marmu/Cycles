@@ -2,12 +2,50 @@
     const workspace = document.querySelector("[data-race-workspace]");
     const preview = workspace.querySelector('[data-race-panel="preview"]');
     const editor = workspace.querySelector('[data-race-panel="edit"]');
+    const form = editor.querySelector("form");
     const rails = [...workspace.querySelectorAll("[data-workspace-open]")];
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const editorHash = "#" + editor.id;
-    const pageTitleSuffix = document.title.slice(preview.querySelector('[data-race-field="name"]').textContent.length);
+    const previewFields = new Map([...preview.querySelectorAll("[data-race-field]")]
+        .map(field => [field.dataset.raceField, field]));
+    const pageTitleSuffix = document.querySelector("title").textContent.slice(previewFields.get("name").textContent.length);
+    const editableFields = new Map(Object.entries({
+        Name: "name",
+        Category: "categoryLabel",
+        WhatDescription: "whatDescription",
+        WhoDescription: "whoDescription",
+        WhereDescription: "whereDescription",
+        WhenDescription: "whenDescription",
+        StartDate: "startDateLabel",
+        EndDate: "endDateLabel"
+    }));
+    const monthFormat = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
     let activeSide = "preview";
     let finishTransition;
+
+    function formatScheduleDate(value) {
+        if (!value) return "Not set";
+        // The form already represents UTC, so keep its wall time as entered.
+        const [year, month, day, time] = value.split(/[-T]/);
+        const monthLabel = monthFormat.format(Date.UTC(2000, Number(month) - 1));
+        return `${day} ${monthLabel} ${year}, ${time.slice(0, 5)}`;
+    }
+
+    function renderPreviewField(key, value) {
+        const label = value || (key === "name" ? "Untitled race" : "No details added yet.");
+        previewFields.get(key).textContent = label;
+        if (key === "name") document.title = label + pageTitleSuffix;
+    }
+
+    function previewEdit(input) {
+        const key = editableFields.get(input.name);
+        if (!key) return;
+
+        let value = input.value.trim();
+        if (input.name === "Category") value = input.selectedOptions[0]?.text;
+        if (input.type === "datetime-local") value = formatScheduleDate(value);
+        renderPreviewField(key, value);
+    }
 
     function updatePanels(transitioning) {
         for (const panel of [preview, editor]) {
@@ -73,18 +111,18 @@
         }
     }
 
-    workspace.addEventListener("account:saved", event => {
-        const race = event.detail.race;
+    form.addEventListener("input", event => previewEdit(event.target));
+    form.addEventListener("change", event => previewEdit(event.target));
+    form.addEventListener("account:saved", event => {
+        const { race, changedFields } = event.detail;
         if (!race) return;
 
-        for (const field of preview.querySelectorAll("[data-race-field]")) {
-            field.textContent = race[field.dataset.raceField] || "No details added yet.";
+        for (const [name, key] of editableFields) {
+            const input = form.elements.namedItem(name);
+            if (changedFields.has(input)) previewEdit(input);
+            else renderPreviewField(key, race[key]);
         }
-        const banner = preview.querySelector("[data-race-preview-banner]");
-        banner.hidden = !race.bannerUrl;
-        if (race.bannerUrl) banner.src = race.bannerUrl;
-        else banner.removeAttribute("src");
-        document.title = race.name + pageTitleSuffix;
+        renderPreviewField("statusLabel", race.statusLabel);
     });
 
     workspace.dataset.side = activeSide;
@@ -94,6 +132,9 @@
     }
     updatePanels(false);
     workspace.classList.add("is-enhanced");
+    if (workspace.dataset.openEditor === "true") {
+        for (const name of editableFields.keys()) previewEdit(form.elements.namedItem(name));
+    }
     if (location.hash === editorHash || workspace.dataset.openEditor === "true") {
         selectSide("edit", { animate: false, focus: false, updateHash: false });
     }

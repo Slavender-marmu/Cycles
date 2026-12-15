@@ -32,7 +32,7 @@
     transition-delay: 0s, var(--reveal-duration);
 }
 
-.race-workspace.is-enhanced .workspace-rail {
+.race-workspace.is-enhanced .race-preview-rail {
     inset-block-end: var(--race-footer-inset, 0px);
 }
 
