@@ -50,11 +50,21 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
     }
 
     [HttpPost("Race/{id:int}/Publish")]
-    public async Task<IActionResult> Publish(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Publish(int id, RaceFinalizationModel model, CancellationToken cancellationToken)
     {
         var userId = userManager.GetUserId(User);
         if (userId is null) return Challenge();
-        if (!await raceService.PublishAsync(id, userId, cancellationToken)) return NotFound();
+        if (!ModelState.IsValid)
+        {
+            var race = await raceService.GetPreviewAsync(id, userId, cancellationToken);
+            if (race is not { CanEdit: true, Status: RaceStatus.Draft, ClubId: null }) return NotFound();
+            ViewData["Finalize"] = model;
+            return View(nameof(Preview), BuildPreview(race));
+        }
+
+        if (!await raceService.PublishAsync(id, userId, model.SchedulePublish ? model.PublishAtUtc : null,
+                model.RegistrationStartsUtc, model.RegistrationEndsUtc, model.RequestApproval, cancellationToken))
+            return NotFound();
         return RedirectToAction(nameof(Preview), new { id });
     }
 
@@ -142,7 +152,7 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
     {
         var userId = userManager.GetUserId(User);
         if (userId is null) return Challenge();
-        return (await raceService.RegisterForClubRaceAsync(id, userId, cancellationToken)).ToHttpResult();
+        return (await raceService.RegisterAsync(id, userId, cancellationToken)).ToHttpResult();
     }
 
     [HttpGet("Race/{id:int}/Entrants")]

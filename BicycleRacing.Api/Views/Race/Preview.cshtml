@@ -38,15 +38,7 @@
                     }
                     else if (Model.Status == RaceStatus.Draft)
                     {
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                            <p class="mb-0">Draft preview · Only organizers can view this page.</p>
-                            @if (Model.Editor is not null && Model.ClubId is null)
-                            {
-                                <form asp-action="Publish" asp-route-id="@Model.Id" method="post" class="ms-auto">
-                                    <button type="submit" class="btn btn-primary btn-sm">Publish</button>
-                                </form>
-                            }
-                        </div>
+                        <p>Draft preview · Only organizers can view this page.</p>
                     }
                     <a asp-controller="Home" asp-action="Index">Back to home</a>
                 </footer>
@@ -76,6 +68,22 @@
                 </div>
             </div>
         </section>
+        @if (Model.Status == RaceStatus.Draft && Model.ClubId is null)
+        {
+            <section id="race-finalize-panel" class="race-editor" data-race-panel="finalize" aria-labelledby="race-finalize-title">
+                <div class="race-editor-inner">
+                    <header class="race-editor-heading">
+                        <h2 id="race-finalize-title" tabindex="-1">Finalize race</h2>
+                    </header>
+                    <div class="race-editor-scroll">
+                        <form asp-action="Publish" asp-route-id="@Model.Id" method="post" data-open-finalize="@(ViewData.ContainsKey("Finalize") ? "true" : "false")">
+                            <partial name="_RaceFinalization" model='ViewData["Finalize"] as RaceFinalizationModel ?? new RaceFinalizationModel()' />
+                        </form>
+                    </div>
+                </div>
+            </section>
+            <partial name="_WorkspaceRail" model='new WorkspaceRailViewModel("finalize", "race-finalize-panel", "Finalize", "race-finalize-rail", WorkspaceRailIcon.Check, "Finalize race")' />
+        }
         <partial name="_WorkspaceRail" model='new WorkspaceRailViewModel("edit", "race-edit-panel", "Edit", "race-edit-rail", WorkspaceRailIcon.Edit, "Edit race")' />
         <partial name="_WorkspaceRail" model='new WorkspaceRailViewModel("preview", "race-preview", "Preview", "race-preview-rail", WorkspaceRailIcon.Back, Hidden: true)' />
     }

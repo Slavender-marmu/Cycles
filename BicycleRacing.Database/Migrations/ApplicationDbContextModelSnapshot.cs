@@ -17,7 +17,7 @@ namespace BicycleRacing.Database.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -162,6 +162,18 @@ namespace BicycleRacing.Database.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("PublishAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RegistrationEndsUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RegistrationStartsUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("RequestApproval")
+                        .HasColumnType("bit");
 
                     b.Property<DateTimeOffset>("StartDate")
                         .HasColumnType("datetimeoffset");

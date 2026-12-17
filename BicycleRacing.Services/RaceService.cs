@@ -59,20 +59,27 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
         return saved;
     }
 
-    public async Task<bool> PublishAsync(int id, string organizerId, CancellationToken cancellationToken = default)
+    public async Task<bool> PublishAsync(int id, string organizerId, DateTime? publishAtUtc,
+        DateTime? registrationStartsUtc, DateTime? registrationEndsUtc, bool requestApproval, CancellationToken cancellationToken = default)
     {
         var organizerRaces = database.Races.Where(race => race.Id == id && race.ClubId == null
             && race.Organizers.Any(organizer => organizer.Id == organizerId));
         var updated = await organizerRaces.Where(race => race.Status == RaceStatus.Draft)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(race => race.Status, RaceStatus.Scheduled), cancellationToken);
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(race => race.Status, RaceStatus.Scheduled)
+                .SetProperty(race => race.PublishAtUtc, publishAtUtc)
+                .SetProperty(race => race.RegistrationStartsUtc, registrationStartsUtc)
+                .SetProperty(race => race.RegistrationEndsUtc, registrationEndsUtc)
+                .SetProperty(race => race.RequestApproval, requestApproval), cancellationToken);
 
         return updated > 0 || await organizerRaces.AnyAsync(race => race.Status != RaceStatus.Draft, cancellationToken);
     }
 
     public async Task<List<RaceDiscoveryItem>> DiscoverAsync(string? viewerId, CancellationToken cancellationToken = default)
     {
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var races = await VisibleRaces(viewerId).AsNoTracking()
-            .Where(race => race.Status != RaceStatus.Draft)
+            .Where(race => race.Status != RaceStatus.Draft && (race.PublishAtUtc == null || race.PublishAtUtc <= utcNow))
             .Select(race => new RaceDiscoveryItem(race.Id, race.Name, race.Category, race.Status, race.StartDate,
                 race.Club == null ? null : race.Club.Name))
             .ToListAsync(cancellationToken);
@@ -105,10 +112,13 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
             .Select(image => new RaceBannerDto(image.Data, image.ContentType))
             .SingleOrDefaultAsync(cancellationToken);
 
-    private IQueryable<Race> VisibleRaces(string? userId) =>
-        database.Races.Where(race => race.Status == RaceStatus.Draft
+    private IQueryable<Race> VisibleRaces(string? userId)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        return database.Races.Where(race => race.Status == RaceStatus.Draft || race.PublishAtUtc > now
             ? userId != null && race.Organizers.Any(user => user.Id == userId)
             : race.ClubId == null || (userId != null && race.Club!.Memberships.Any(member => member.UserId == userId)));
+    }
 
     private IQueryable<RaceDetailsDto> RaceDetails(IQueryable<Race> races, string? viewerId) =>
         races.AsNoTracking()

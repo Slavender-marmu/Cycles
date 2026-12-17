@@ -35,6 +35,11 @@ public class Race
     [StringLength(4000)]
     public string? WhenDescription { get; set; }
 
+    public DateTime? PublishAtUtc { get; set; }
+    public DateTime? RegistrationStartsUtc { get; set; }
+    public DateTime? RegistrationEndsUtc { get; set; }
+    public bool RequestApproval { get; set; }
+
     public int? ClubId { get; set; }
 
     public Club? Club { get; set; }

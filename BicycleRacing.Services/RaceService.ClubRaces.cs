@@ -63,11 +63,14 @@ public partial class RaceService
         return ClubActionResult.Success;
     }
 
-    public async Task<ClubActionResult> RegisterForClubRaceAsync(int raceId, string userId,
+    public async Task<ClubActionResult> RegisterAsync(int raceId, string userId,
         CancellationToken cancellationToken = default)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-        var race = await PublishedClubRaces(userId).SingleOrDefaultAsync(candidate => candidate.Id == raceId, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var utcNow = now.UtcDateTime;
+        var race = await VisibleRaces(userId).SingleOrDefaultAsync(candidate => candidate.Id == raceId
+            && candidate.Status != RaceStatus.Draft && (candidate.PublishAtUtc == null || candidate.PublishAtUtc <= utcNow), cancellationToken);
         if (race is null)
             return ClubActionResult.NotFound;
 
@@ -75,7 +78,10 @@ public partial class RaceService
             .AnyAsync(rider => rider.Id == userId, cancellationToken))
             return ClubActionResult.Success;
 
-        if (ClubRaceStatusAt(race.Status, race.StartDate, timeProvider.GetUtcNow()) != RaceStatus.RegistrationOpen)
+        if (race.RegistrationStartsUtc > utcNow || race.RegistrationEndsUtc <= utcNow
+            || (race.ClubId is null
+                ? race.Status is not (RaceStatus.Scheduled or RaceStatus.RegistrationOpen)
+                : ClubRaceStatusAt(race.Status, race.StartDate, now) != RaceStatus.RegistrationOpen))
             return ClubActionResult.Conflict;
 
         var rider = await database.Users.SingleAsync(user => user.Id == userId, cancellationToken);

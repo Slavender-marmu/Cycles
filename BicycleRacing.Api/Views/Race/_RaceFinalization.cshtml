@@ -1,0 +1,32 @@
+@model RaceFinalizationModel
+
+<div class="form-check mb-3">
+    <input asp-for="SchedulePublish" class="form-check-input" aria-controls="publish-time" />
+    <label asp-for="SchedulePublish" class="form-check-label">Schedule publish time</label>
+</div>
+<div id="publish-time" class="mb-4">
+    <label asp-for="PublishAtUtc" class="form-label">Publish at (UTC)</label>
+    <input asp-for="PublishAtUtc" type="datetime-local" class="form-control" />
+    <span asp-validation-for="PublishAtUtc" class="text-danger"></span>
+</div>
+<fieldset class="mb-4">
+    <legend class="fs-5">Registration period</legend>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="RegistrationStartsUtc" class="form-label">Starts (UTC)</label>
+            <input asp-for="RegistrationStartsUtc" type="datetime-local" class="form-control" />
+            <span asp-validation-for="RegistrationStartsUtc" class="text-danger"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="RegistrationEndsUtc" class="form-label">Ends (UTC)</label>
+            <input asp-for="RegistrationEndsUtc" type="datetime-local" class="form-control" />
+            <span asp-validation-for="RegistrationEndsUtc" class="text-danger"></span>
+        </div>
+    </div>
+</fieldset>
+<div class="form-check mb-4">
+    <input asp-for="RequestApproval" class="form-check-input" />
+    <label asp-for="RequestApproval" class="form-check-label">Request approval</label>
+</div>
+<div data-finalize-error class="text-danger" role="alert"></div>
+<button class="btn btn-warning" type="submit">Finalize</button>

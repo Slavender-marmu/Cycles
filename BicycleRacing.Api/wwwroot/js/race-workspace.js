@@ -5,7 +5,29 @@
     const form = editor.querySelector("form");
     const rails = [...workspace.querySelectorAll("[data-workspace-open]")];
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const editorHash = "#" + editor.id;
+    const panels = new Map([...workspace.querySelectorAll("[data-race-panel]")]
+        .map(panel => [panel.dataset.racePanel, panel]));
+    const hashSide = () => [...panels].find(([, panel]) => "#" + panel.id === location.hash)?.[0] ?? "preview";
+    const finalize = panels.get("finalize")?.querySelector("form");
+    if (finalize) {
+        const schedule = finalize.querySelector("#SchedulePublish");
+        const time = finalize.querySelector("#PublishAtUtc");
+        function updateSchedule() {
+            finalize.querySelector("#publish-time").hidden = !schedule.checked;
+            time.disabled = !schedule.checked;
+            time.required = schedule.checked;
+            schedule.setAttribute("aria-expanded", String(schedule.checked));
+        }
+        schedule.addEventListener("change", updateSchedule);
+        updateSchedule();
+        finalize.addEventListener("submit", event => {
+            if (editor.querySelector('[data-state="unsaved"]')) {
+                event.preventDefault();
+                finalize.querySelector("[data-finalize-error]").textContent = "Save your edits before finalizing.";
+            }
+        });
+        form.addEventListener("account:saved", () => finalize.querySelector("[data-finalize-error]").textContent = "");
+    }
     const previewFields = new Map([...preview.querySelectorAll("[data-race-field]")]
         .map(field => [field.dataset.raceField, field]));
     const pageTitleSuffix = document.querySelector("title").textContent.slice(previewFields.get("name").textContent.length);
@@ -48,7 +70,7 @@
     }
 
     function updatePanels(transitioning) {
-        for (const panel of [preview, editor]) {
+        for (const panel of panels.values()) {
             const hidden = panel.dataset.racePanel !== activeSide;
             panel.inert = transitioning || hidden;
             panel.setAttribute("aria-hidden", String(hidden));
@@ -65,47 +87,51 @@
         if (side === activeSide) return;
         finishTransition?.(false);
 
-        const leavingPanel = activeSide === "edit" ? editor : preview;
+        const leavingPanel = panels.get(activeSide);
+        const enteringPanel = panels.get(side);
+        const movingPanel = side === "preview" ? leavingPanel : enteringPanel;
         workspace.dispatchEvent(new CustomEvent("workspace:leaving", { bubbles: true, detail: { panel: leavingPanel } }));
         if (leavingPanel.contains(document.activeElement)) document.activeElement.blur();
         activeSide = side;
-        const editing = side === "edit";
+        const editing = side !== "preview";
         const shouldAnimate = animate && !reducedMotion.matches;
         if (!shouldAnimate) workspace.style.setProperty("--reveal-duration", "0ms");
 
         if (editing) document.documentElement.classList.add("race-editor-open");
+        if (editing && leavingPanel !== preview) leavingPanel.classList.add("is-underneath");
         workspace.setAttribute("aria-busy", "true");
         updatePanels(true);
         workspace.dataset.side = side;
 
-        if (updateHash && (editing || location.hash === editorHash)) {
-            history.replaceState(null, "", location.pathname + location.search + (editing ? editorHash : ""));
+        if (updateHash) {
+            history.replaceState(null, "", location.pathname + location.search + (editing ? "#" + enteringPanel.id : ""));
         }
 
         let fallback;
         function settle(restoreFocus = focus) {
             clearTimeout(fallback);
-            editor.removeEventListener("transitionend", onTransitionEnd);
+            movingPanel.removeEventListener("transitionend", onTransitionEnd);
+            leavingPanel.classList.remove("is-underneath");
             finishTransition = null;
             updatePanels(false);
             workspace.removeAttribute("aria-busy");
             if (!editing) document.documentElement.classList.remove("race-editor-open");
             if (restoreFocus) {
-                const target = editing ? editor.querySelector("h2") : rails.find(rail => rail.dataset.workspaceOpen === "edit");
+                const target = editing ? enteringPanel.querySelector("h2") : rails.find(rail => rail.dataset.workspaceOpen === leavingPanel.dataset.racePanel);
                 target.focus({ preventScroll: true });
             }
         }
 
         function onTransitionEnd(event) {
-            if (event.target === editor && event.propertyName === "clip-path") settle();
+            if (event.target === movingPanel && event.propertyName === "clip-path") settle();
         }
 
         finishTransition = settle;
         if (shouldAnimate) {
-            editor.addEventListener("transitionend", onTransitionEnd);
-            fallback = setTimeout(settle, parseFloat(getComputedStyle(editor).transitionDuration) * 1000 + 100);
+            movingPanel.addEventListener("transitionend", onTransitionEnd);
+            fallback = setTimeout(settle, parseFloat(getComputedStyle(movingPanel).transitionDuration) * 1000 + 100);
         } else {
-            editor.getBoundingClientRect();
+            movingPanel.getBoundingClientRect();
             workspace.style.removeProperty("--reveal-duration");
             settle();
         }
@@ -135,12 +161,11 @@
     if (workspace.dataset.openEditor === "true") {
         for (const name of editableFields.keys()) previewEdit(form.elements.namedItem(name));
     }
-    if (location.hash === editorHash || workspace.dataset.openEditor === "true") {
-        selectSide("edit", { animate: false, focus: false, updateHash: false });
-    }
+    const initialSide = finalize?.dataset.openFinalize === "true" ? "finalize"
+        : workspace.dataset.openEditor === "true" ? "edit" : hashSide();
+    selectSide(initialSide, { animate: false, focus: false, updateHash: false });
 
-    window.addEventListener("hashchange", () =>
-        selectSide(location.hash === editorHash ? "edit" : "preview", { updateHash: false }));
+    window.addEventListener("hashchange", () => selectSide(hashSide(), { updateHash: false }));
     reducedMotion.addEventListener("change", () => {
         if (reducedMotion.matches) finishTransition?.();
     });

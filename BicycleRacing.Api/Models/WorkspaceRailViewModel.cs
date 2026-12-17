@@ -6,6 +6,7 @@ public sealed record WorkspaceRailViewModel(string Destination, string PanelId, 
 public enum WorkspaceRailIcon
 {
     Edit,
+    Check,
     Profile,
     Options,
     Back

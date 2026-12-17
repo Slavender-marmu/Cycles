@@ -7,6 +7,7 @@ using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
 using BicycleRacing.Services;
+using BicycleRacing.Services.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -15,6 +16,57 @@ namespace BicycleRacing.Tests;
 
 public partial class EnterAccountTests
 {
+    private sealed class RaceClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task FinalizationUsesUtcPublicationAndRegistrationBoundaries()
+    {
+        using var app = new AccountApplication();
+        using var client = await SignedInRaceClientAsync(app);
+        var created = await UploadRaceAsync(client, RaceFields(), ProfilePng);
+        var path = created.Headers.Location!.OriginalString;
+        var draft = await client.GetStringAsync(path);
+        Assert.Contains("data-workspace-open=\"finalize\"", draft);
+        Assert.DoesNotContain(">Publish</button>", draft);
+        var fields = new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await ClubRequestTokenAsync(client),
+            ["SchedulePublish"] = "true",
+            ["RequestApproval"] = "true",
+            ["RegistrationStartsUtc"] = "2099-06-10T12:00",
+            ["RegistrationEndsUtc"] = "2099-06-10T13:00"
+        };
+        var invalid = await client.PostAsync(path + "/Publish", new FormUrlEncodedContent(fields));
+        Assert.Contains("Choose a publish time.", await invalid.Content.ReadAsStringAsync());
+        fields["PublishAtUtc"] = "2099-06-10T11:00";
+        var result = await client.PostAsync(path + "/Publish", new FormUrlEncodedContent(fields));
+        Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var race = await db.Races.SingleAsync();
+        Assert.True(race.RequestApproval);
+        var user = await db.Users.SingleAsync(u => u.Email == "rider@example.com");
+        var clock = new RaceClock(new DateTimeOffset(2099, 6, 10, 10, 59, 0, TimeSpan.Zero));
+        var service = new RaceService(db, clock);
+        Assert.Null(await service.GetPreviewAsync(race.Id, null));
+        Assert.Null(await service.GetBannerAsync(race.Id, null));
+        Assert.Empty(await service.DiscoverAsync(user.Id));
+        Assert.NotNull(await service.GetPreviewAsync(race.Id, user.Id));
+        clock.Now = clock.Now.AddMinutes(1);
+        Assert.NotNull(await service.GetPreviewAsync(race.Id, null));
+        Assert.Single(await service.DiscoverAsync(null));
+        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(race.Id, user.Id));
+        clock.Now = clock.Now.AddHours(2);
+        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(race.Id, user.Id));
+        clock.Now = clock.Now.AddHours(-1);
+        Assert.Equal(ClubActionResult.Success, await service.RegisterAsync(race.Id, user.Id));
+    }
+
     [Fact]
     public async Task OrganizerCanPublishADraftForEveryoneToFindAndView()
     {

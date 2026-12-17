@@ -1,13 +1,31 @@
 .race-workspace {
-    --rail-width: clamp(5.5rem, 11vw, 9.5rem);
+    --rail-width: clamp(4.75rem, 8vw, 7rem);
     --rail-position: fixed;
     --rail-layer: 26;
     --toolbar-height: 4.5rem;
     --editor-background: #f0f4f8;
 }
 
+.race-workspace.is-enhanced:has(.race-finalize-rail) {
+    --rail-space: calc(2 * var(--rail-width));
+    --editor-left: var(--rail-width);
+}
+
 .race-workspace.is-enhanced .race-preview-layer {
-    padding-left: var(--rail-width);
+    padding-left: var(--rail-space, var(--rail-width));
+}
+
+/* The wheel and the return button share the right edge. */
+.race-workspace.is-enhanced .race-preview-layer[inert] .race-description-tabs {
+    visibility: hidden;
+}
+
+.race-finalize-rail {
+    left: 0;
+    --rail-color: #594305;
+    --rail-background: #ffe189;
+    --rail-border-color: #e6c45f;
+    --rail-panel-background: #fffaea;
 }
 
 .race-edit-rail {
@@ -34,6 +52,16 @@
 
 .race-workspace.is-enhanced .race-preview-rail {
     inset-block-end: var(--race-footer-inset, 0px);
+}
+
+/* Both forms use the same left slot. Only the preview needs a second slot. */
+.race-workspace.is-enhanced .race-edit-rail {
+    transition: opacity var(--reveal-duration) var(--reveal-easing), visibility 0s,
+                transform var(--reveal-duration) var(--reveal-easing);
+}
+
+.race-workspace.is-enhanced[data-side="preview"]:has(.race-finalize-rail) .race-edit-rail {
+    transform: translateX(100%);
 }
 
 .race-editor {
@@ -95,13 +123,29 @@ html.race-editor-open {
 .race-workspace.is-enhanced .race-editor {
     position: fixed;
     z-index: 25;
-    inset: var(--toolbar-offset, var(--toolbar-height)) 0 var(--race-footer-inset, 0px);
+    inset-block: var(--toolbar-offset, var(--toolbar-height)) var(--race-footer-inset, 0px);
+    inset-inline: var(--editor-left, 0px) var(--rail-width);
+    container-type: inline-size;
     clip-path: inset(0 100% 0 0);
-    transition: clip-path var(--reveal-duration) var(--reveal-easing);
     overflow: hidden;
 }
 
-.race-workspace.is-enhanced[data-side="edit"] .race-editor {
+.race-workspace.is-enhanced[data-side="preview"] .race-editor,
+.race-workspace.is-enhanced .race-editor[aria-hidden="false"] {
+    transition: clip-path var(--reveal-duration) var(--reveal-easing);
+}
+
+.race-workspace.is-enhanced .race-editor.is-underneath {
+    z-index: 24;
+    clip-path: inset(0);
+}
+
+.race-workspace.is-enhanced #race-finalize-panel {
+    background: #fffaea;
+}
+
+.race-workspace.is-enhanced[data-side="edit"] #race-edit-panel,
+.race-workspace.is-enhanced[data-side="finalize"] #race-finalize-panel {
     clip-path: inset(0);
 }
 
@@ -109,7 +153,8 @@ html.race-editor-open {
     display: flex;
     flex-direction: column;
     height: 100%;
-    padding: 1.5rem calc(var(--rail-width) + 1.5rem) 0 1.5rem;
+    --panel-gap: 1.5rem;
+    padding: var(--panel-gap) var(--panel-gap) 0;
 }
 
 .race-workspace.is-enhanced .race-editor-scroll {
@@ -122,13 +167,20 @@ html.race-editor-open {
     scroll-padding-block: .5rem;
 }
 
+@container (max-width: 560px) {
+    .race-editor .col-md-6 {
+        width: 100%;
+    }
+}
+
 @media (max-width: 767px) {
     .race-workspace {
-        --rail-width: 3.25rem;
+        --rail-width: 2.75rem;
     }
 
     .race-workspace.is-enhanced .race-editor-inner {
-        padding: 1rem calc(var(--rail-width) + .75rem) 0 .75rem;
+        --panel-gap: .75rem;
+        padding-top: 1rem;
     }
 }
 
