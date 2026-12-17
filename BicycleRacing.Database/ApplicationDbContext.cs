@@ -8,6 +8,7 @@ namespace BicycleRacing.Database
     public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<User>(options)
     {
         public DbSet<Race> Races => Set<Race>();
+        public DbSet<RaceRegistration> RaceRegistrations => Set<RaceRegistration>();
 
         public DbSet<Score> Scores => Set<Score>();
 
@@ -66,14 +67,11 @@ namespace BicycleRacing.Database
             builder.Entity<Race>().HasOne(race => race.Club).WithMany(club => club.Races)
                 .HasForeignKey(race => race.ClubId).OnDelete(DeleteBehavior.ClientNoAction);
 
-            builder.Entity<Race>()
-                .HasMany(race => race.Participants)
-                .WithMany(user => user.Races)
-                .UsingEntity<Dictionary<string, object>>(
-                    "RaceParticipants",
-                    participants => participants.HasOne<User>().WithMany().HasForeignKey("UserId"),
-                    participants => participants.HasOne<Race>().WithMany().HasForeignKey("RaceId"),
-                    participants => participants.HasKey("RaceId", "UserId"));
+            builder.Entity<RaceRegistration>(registration =>
+            {
+                registration.ToTable("RaceParticipants");
+                registration.HasKey(entry => new { entry.RaceId, entry.UserId });
+            });
 
             builder.Entity<Race>()
                 .HasMany(race => race.Organizers)
@@ -106,7 +104,7 @@ namespace BicycleRacing.Database
             // Store elapsed ticks rather than SQL Server time, which is limited to 24 hours.
             builder.Entity<Score>()
                 .Property(score => score.Time)
-                .HasConversion(time => time.Ticks, ticks => TimeSpan.FromTicks(ticks));
+                .HasConversion<long>();
         }
     }
 }

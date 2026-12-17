@@ -67,6 +67,9 @@ public partial class EnterAccountTests
         Assert.Null(races["Shared"].ClubId);
         Assert.Equal("z", Assert.Single(races["Shared"].Organizers).Id);
         Assert.Null(races["Published"].ClubId);
+        Assert.True(races["Published"].ArchivedClubRace);
+        Assert.Equal(RaceStatus.Abandoned, races["Published"].Status);
+        Assert.Null(await new RaceService(context, TimeProvider.System).GetPreviewAsync(races["Published"].Id, null));
         Assert.Equal(remaining.Id, races["Unrelated"].ClubId);
     }
 
@@ -91,15 +94,15 @@ public partial class EnterAccountTests
         foreach (var id in new[] { "first", "second" })
             Assert.True((await manager.DeleteAsync((await manager.FindByIdAsync(id))!)).Succeeded);
 
-        var rows = await new RaceService(db, TimeProvider.System).GetClubRaceStandingsAsync(race.Id, "viewer");
+        var rows = await new RaceService(db, TimeProvider.System).GetStandingsAsync(race.Id, "viewer", default);
         Assert.NotNull(rows);
-        Assert.Equal(new[] { 1, 2 }, rows.Select(row => row.Placement));
-        Assert.Equal(new[] { 12d, 15d }, rows.Select(row => row.Time.TotalMinutes));
+        Assert.Equal(new[] { 1, 2 }, rows.Select(row => row.Placement!.Value));
+        Assert.Equal(new[] { 12d, 15d }, rows.Select(row => row.Time!.Value.TotalMinutes));
         Assert.All(rows, row =>
         {
             Assert.Null(row.UserId);
             Assert.Null(row.Username);
-            Assert.Equal("deleted user", row.DisplayName);
+            Assert.Equal("Deleted rider", row.DisplayName);
         });
     }
 

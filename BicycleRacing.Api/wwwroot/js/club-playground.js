@@ -10,32 +10,37 @@
     };
 
     for (const form of document.querySelectorAll("form[data-club-action]")) {
+        for (const row of form.querySelectorAll("[data-rider-id]")) {
+            const outcome = row.querySelector("[name=outcome]");
+            const time = row.querySelector("[name=time]");
+            function updateTime() {
+                time.disabled = outcome.value !== "0";
+                time.required = !time.disabled;
+            }
+            outcome.addEventListener("change", updateTime);
+            updateTime();
+        }
         form.addEventListener("submit", async event => {
             event.preventDefault();
+            if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return;
             const status = form.querySelector("[data-action-status]") ?? feedback;
-            const button = form.querySelector("button[type=submit]");
-            const formData = new FormData(form);
+            const button = event.submitter ?? form.querySelector("button[type=submit]");
+            const formData = new FormData(form, event.submitter);
             const request = { method: "POST", body: formData };
 
             if (form.hasAttribute("data-result-form")) {
                 const results = [...form.querySelectorAll("[data-rider-id]")]
                     .map(row => ({
                         userId: row.dataset.riderId,
-                        placement: row.querySelector("[name=placement]").value,
-                        time: row.querySelector("[name=time]").value.trim()
-                    }))
-                    .filter(result => result.placement || result.time);
-
-                if (!results.length || results.some(result => !result.placement || !result.time)) {
-                    showStatus(status, "Enter both a place and finishing time for each result.");
-                    return;
-                }
+                        outcome: Number(row.querySelector("[name=outcome]").value),
+                        time: row.querySelector("[name=time]").disabled ? null : row.querySelector("[name=time]").value.trim()
+                    }));
 
                 request.headers = {
                     "Content-Type": "application/json",
                     RequestVerificationToken: formData.get("__RequestVerificationToken")
                 };
-                request.body = JSON.stringify(results.map(result => ({ ...result, placement: Number(result.placement) })));
+                request.body = JSON.stringify(results);
             }
 
             button.disabled = true;

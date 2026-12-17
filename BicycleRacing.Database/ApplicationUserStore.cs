@@ -59,6 +59,12 @@ public sealed class ApplicationUserStore(ApplicationDbContext database, Identity
                 !race.Organizers.Any(organizer => organizer.Id != user.Id))
             .ToListAsync(cancellationToken));
 
+        await Context.Races.Where(race => race.Status != RaceStatus.Draft &&
+                race.Status != RaceStatus.Completed && race.Status != RaceStatus.Cancelled &&
+                race.Organizers.Any(organizer => organizer.Id == user.Id) &&
+                !race.Organizers.Any(organizer => organizer.Id != user.Id))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(race => race.Status, RaceStatus.Abandoned), cancellationToken);
+
         // Release the unique owner slot before promoting a successor.
         var result = await base.DeleteAsync(user, cancellationToken);
         if (!result.Succeeded)
@@ -74,7 +80,8 @@ public sealed class ApplicationUserStore(ApplicationDbContext database, Identity
             if (successor is null)
             {
                 await Context.Races.Where(race => race.ClubId == clubId)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(race => race.ClubId, (int?)null), cancellationToken);
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(race => race.ClubId, (int?)null)
+                        .SetProperty(race => race.ArchivedClubRace, true), cancellationToken);
                 await Context.Clubs.Where(club => club.Id == clubId).ExecuteDeleteAsync(cancellationToken);
                 continue;
             }

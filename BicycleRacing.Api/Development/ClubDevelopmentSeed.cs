@@ -44,13 +44,13 @@ internal static class ClubDevelopmentSeed
 
             var open = CreateRace("Demo Road Open", RaceStatus.RegistrationOpen, now.AddDays(14), organizer);
             var pending = CreateRace("Demo Road Awaiting Results", RaceStatus.RegistrationClosed, now.AddDays(-1), organizer);
-            pending.Participants.Add(rider);
+            pending.Registrations.Add(new RaceRegistration { User = rider });
             var complete = CreateRace("Demo Road Results", RaceStatus.Completed, now.AddDays(-3), organizer);
-            complete.Participants = [organizer, rider];
+            complete.Registrations = [new() { User = organizer }, new() { User = rider }];
             complete.Scores =
             [
                 new Score { User = rider, Placement = 1, Time = TimeSpan.FromMinutes(42) },
-                new Score { User = organizer, Placement = 2, Time = TimeSpan.FromMinutes(45) }
+                new Score { User = organizer, Time = TimeSpan.FromMinutes(45) }
             ];
             roadClub.Races = [open, pending, complete];
 
@@ -65,16 +65,17 @@ internal static class ClubDevelopmentSeed
             {
                 Name = GravelClubName,
                 Description = "Join this club to try the membership controls.",
-                Memberships = [new ClubMembership { User = organizer, Role = ClubRole.Owner }]
+                Memberships = [new ClubMembership { User = rider, Role = ClubRole.Owner }]
             });
         }
 
         if (!await database.Races.AnyAsync(race => race.Name == DraftName && race.Organizers.Any(user => user.Id == OrganizerId)))
             database.Races.Add(CreateRace(DraftName, RaceStatus.Draft, now.AddDays(21), organizer));
 
+        RaceDevelopmentSeed.AddExamples(database, organizer, rider, now);
         await database.SaveChangesAsync();
         await transaction.CommitAsync();
-        Console.WriteLine("Clubs development data is ready.");
+        Console.WriteLine("Club and race examples are ready.");
     }
 
     private static async Task<User> GetOrCreateUserAsync(UserManager<User> users, string id, string username, string email,

@@ -17,5 +17,11 @@ public enum RaceStatus
     InProgress = 4,
 
     Completed = 5,
-    Cancelled = 6
+    Cancelled = 6,
+    Published = 7,
+    [Display(Name = "Awaiting results")]
+    AwaitingResults = 8,
+    [Display(Name = "Preliminary results")]
+    Preliminary = 9,
+    Abandoned = 10
 }

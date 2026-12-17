@@ -29,14 +29,11 @@
                     </div>
                 </header>
 
+                <partial name="_Registration" model="Model.Details" />
                 <partial name="_RaceDescriptions" model="Model" />
 
                 <footer class="race-page-footer">
-                    @if (Model.ClubId.HasValue && Model.Status != RaceStatus.Draft)
-                    {
-                        <a asp-action="ClubTools" asp-route-id="@Model.Id">Club race tools</a>
-                    }
-                    else if (Model.Status == RaceStatus.Draft)
+                    @if (Model.Status == RaceStatus.Draft)
                     {
                         <p>Draft preview · Only organizers can view this page.</p>
                     }
@@ -91,6 +88,7 @@
 
 @section Scripts {
     <script src="~/js/race-page.js" asp-append-version="true"></script>
+    <script src="~/js/club-playground.js" asp-append-version="true" defer></script>
     @if (Model.Editor is not null)
     {
         <partial name="_ValidationScriptsPartial" />

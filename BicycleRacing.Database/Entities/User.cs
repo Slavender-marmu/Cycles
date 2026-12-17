@@ -11,7 +11,7 @@ public class User : IdentityUser
     [PersonalData, MaxLength(160)]
     public string? Bio { get; set; }
 
-    public ICollection<Race> Races { get; set; } = [];
+    public ICollection<RaceRegistration> Registrations { get; set; } = [];
 
     public ICollection<Race> OrganizedRaces { get; set; } = [];
 

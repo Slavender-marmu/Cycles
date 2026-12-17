@@ -27,7 +27,10 @@ public partial class EnterAccountTests
     {
         using var app = new AccountApplication();
         using var client = await SignedInRaceClientAsync(app);
-        var created = await UploadRaceAsync(client, RaceFields(), ProfilePng);
+        var raceFields = RaceFields();
+        raceFields["StartDate"] = "2099-06-11T10:00";
+        raceFields["EndDate"] = "2099-06-11T12:00";
+        var created = await UploadRaceAsync(client, raceFields, ProfilePng);
         var path = created.Headers.Location!.OriginalString;
         var draft = await client.GetStringAsync(path);
         Assert.Contains("data-workspace-open=\"finalize\"", draft);
@@ -75,6 +78,8 @@ public partial class EnterAccountTests
         using var anonymous = app.CreateAccountClient();
         var fields = RaceFields();
         fields["Name"] = "Open road race";
+        fields["StartDate"] = "2099-06-11T10:00";
+        fields["EndDate"] = "2099-06-11T12:00";
         var created = await UploadRaceAsync(organizerClient, fields, ProfilePng);
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
         var racePath = created.Headers.Location!.OriginalString;
@@ -117,7 +122,7 @@ public partial class EnterAccountTests
         var organizerToken = await ClubRequestTokenAsync(organizerClient);
         Assert.Equal(HttpStatusCode.Redirect, await ClubPostAsync(organizerClient, publishPath, organizerToken));
         Assert.Equal(HttpStatusCode.Redirect, await ClubPostAsync(organizerClient, publishPath, organizerToken));
-        Assert.Equal(RaceStatus.Scheduled, (await database.Races.AsNoTracking().SingleAsync(race => race.Id == draftRace.Id)).Status);
+        Assert.Equal(RaceStatus.Published, (await database.Races.AsNoTracking().SingleAsync(race => race.Id == draftRace.Id)).Status);
 
         var discovery = await anonymous.GetStringAsync("/Races");
         Assert.Contains($"href=\"{racePath}\"", discovery);
@@ -130,7 +135,7 @@ public partial class EnterAccountTests
 
         var preview = await anonymous.GetStringAsync(racePath);
         Assert.Contains("Open road race", preview);
-        Assert.Contains("Scheduled", preview);
+        Assert.Contains("Registration Open", preview);
         Assert.DoesNotContain("Draft preview", preview);
         Assert.DoesNotContain(publishPath, preview);
         Assert.Contains("Open road race", await otherClient.GetStringAsync(racePath));
@@ -390,7 +395,7 @@ public partial class EnterAccountTests
         using var scope = app.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var race = await database.Races.Include(race => race.Organizers)
-            .Include(race => race.Participants).SingleAsync();
+            .Include(race => race.Registrations).SingleAsync();
         Assert.NotEqual(999, race.Id);
         Assert.Equal($"/Race/{race.Id}", response.Headers.Location?.OriginalString);
         Assert.Equal("Winter <Race>", race.Name);
@@ -399,7 +404,7 @@ public partial class EnterAccountTests
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 10, 0, 0, TimeSpan.Zero), race.StartDate);
         Assert.Equal(new DateTimeOffset(2026, 12, 10, 12, 0, 0, TimeSpan.Zero), race.EndDate);
         Assert.Equal("rider@example.com", Assert.Single(race.Organizers).Email);
-        Assert.Empty(race.Participants);
+        Assert.Empty(race.Registrations);
 
         var preview = await client.GetAsync(response.Headers.Location);
         var html = await preview.Content.ReadAsStringAsync();

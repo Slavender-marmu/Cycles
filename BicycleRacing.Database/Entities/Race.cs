@@ -39,12 +39,15 @@ public class Race
     public DateTime? RegistrationStartsUtc { get; set; }
     public DateTime? RegistrationEndsUtc { get; set; }
     public bool RequestApproval { get; set; }
+    public int? Capacity { get; set; }
+    public DateTime? PreliminaryAtUtc { get; set; }
+    public bool ArchivedClubRace { get; set; }
 
     public int? ClubId { get; set; }
 
     public Club? Club { get; set; }
 
-    public ICollection<User> Participants { get; set; } = [];
+    public ICollection<RaceRegistration> Registrations { get; set; } = [];
 
     public ICollection<User> Organizers { get; set; } = [];
 

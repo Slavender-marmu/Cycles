@@ -4,8 +4,8 @@ using BicycleRacing.Database.Entities;
 using BicycleRacing.Services;
 
 const string seedClubsArgument = "--seed-clubs";
-var seedClubs = args.Contains(seedClubsArgument, StringComparer.Ordinal);
-var builder = WebApplication.CreateBuilder(seedClubs ? args.Where(arg => arg != seedClubsArgument).ToArray() : args);
+var seedClubs = args.Contains(seedClubsArgument) || args.Contains("--seed-races");
+var builder = WebApplication.CreateBuilder(seedClubs ? args.Where(arg => arg != seedClubsArgument && arg != "--seed-races").ToArray() : args);
 
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")

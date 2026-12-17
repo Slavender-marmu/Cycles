@@ -1,5 +1,17 @@
 @model RaceFinalizationModel
 
+<div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+@if (ViewData["OwnedClubs"] is IEnumerable<BicycleRacing.Services.Models.ClubSummary> clubs && clubs.Any())
+{
+    <label asp-for="ClubId" class="form-label">Audience</label>
+    <select asp-for="ClubId" class="form-select mb-3">
+        <option value="">Public</option>
+        @foreach (var club in clubs)
+        {
+            <option value="@club.Id">@club.Name members only</option>
+        }
+    </select>
+}
 <div class="form-check mb-3">
     <input asp-for="SchedulePublish" class="form-check-input" aria-controls="publish-time" />
     <label asp-for="SchedulePublish" class="form-check-label">Schedule publish time</label>
@@ -11,6 +23,7 @@
 </div>
 <fieldset class="mb-4">
     <legend class="fs-5">Registration period</legend>
+    <p>Leave blank to open at publication and close at the race start.</p>
     <div class="row g-3">
         <div class="col-md-6">
             <label asp-for="RegistrationStartsUtc" class="form-label">Starts (UTC)</label>
@@ -24,9 +37,14 @@
         </div>
     </div>
 </fieldset>
+<div class="mb-3">
+    <label asp-for="Capacity" class="form-label">Rider limit (optional)</label>
+    <input asp-for="Capacity" min="1" class="form-control" placeholder="Unlimited" />
+    <span asp-validation-for="Capacity" class="text-danger"></span>
+</div>
 <div class="form-check mb-4">
     <input asp-for="RequestApproval" class="form-check-input" />
-    <label asp-for="RequestApproval" class="form-check-label">Request approval</label>
+    <label asp-for="RequestApproval" class="form-check-label">Require organizer approval for each rider</label>
 </div>
 <div data-finalize-error class="text-danger" role="alert"></div>
-<button class="btn btn-warning" type="submit">Finalize</button>
+<button class="btn btn-warning" type="submit">Publish race</button>

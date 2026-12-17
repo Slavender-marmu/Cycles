@@ -12,12 +12,19 @@ namespace BicycleRacing.Api.Controllers;
 [Authorize]
 [AutoValidateAntiforgeryToken]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public class RaceController(RaceService raceService, UserManager<User> userManager) : Controller
+public class RaceController(RaceService raceService, ClubService clubs, UserManager<User> userManager) : Controller
 {
     [AllowAnonymous]
     [HttpGet("Races")]
     public async Task<IActionResult> Discover(CancellationToken cancellationToken) =>
         View(await raceService.DiscoverAsync(userManager.GetUserId(User), cancellationToken));
+
+    [HttpGet("Races/Mine")]
+    public async Task<IActionResult> Mine(CancellationToken token)
+    {
+        ViewData["Mine"] = true;
+        return View(nameof(Discover), await raceService.MyRacesAsync(userManager.GetUserId(User)!, token));
+    }
 
     [HttpGet("Race/Edit")]
     public IActionResult Edit()
@@ -46,6 +53,8 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
         var userId = userManager.GetUserId(User);
         var race = await raceService.GetPreviewAsync(id, userId, cancellationToken);
         if (race is null) return userId is null ? Challenge() : NotFound();
+        if (race.Status == RaceStatus.Draft && userId != null)
+            ViewData["OwnedClubs"] = await clubs.GetOwnedAsync(userId, cancellationToken);
         return View(BuildPreview(race));
     }
 
@@ -54,18 +63,20 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
     {
         var userId = userManager.GetUserId(User);
         if (userId is null) return Challenge();
-        if (!ModelState.IsValid)
+        if (ModelState.IsValid)
         {
-            var race = await raceService.GetPreviewAsync(id, userId, cancellationToken);
-            if (race is not { CanEdit: true, Status: RaceStatus.Draft, ClubId: null }) return NotFound();
-            ViewData["Finalize"] = model;
-            return View(nameof(Preview), BuildPreview(race));
+            var result = await raceService.PublishAsync(id, userId, model.SchedulePublish ? model.PublishAtUtc : null,
+                model.RegistrationStartsUtc, model.RegistrationEndsUtc, model.RequestApproval,
+                model.Capacity, model.ClubId, cancellationToken);
+            if (result == ClubActionResult.Success) return RedirectToAction(nameof(Preview), new { id });
+            if (result != ClubActionResult.InvalidInput) return result.ToHttpResult();
+            ModelState.AddModelError("", "Choose a future start and publication time. Registration must open at or after publication and close by the start.");
         }
-
-        if (!await raceService.PublishAsync(id, userId, model.SchedulePublish ? model.PublishAtUtc : null,
-                model.RegistrationStartsUtc, model.RegistrationEndsUtc, model.RequestApproval, cancellationToken))
-            return NotFound();
-        return RedirectToAction(nameof(Preview), new { id });
+        var race = await raceService.GetPreviewAsync(id, userId, cancellationToken);
+        if (race is not { CanEdit: true, Status: RaceStatus.Draft, ClubId: null }) return NotFound();
+        ViewData["OwnedClubs"] = await clubs.GetOwnedAsync(userId, cancellationToken);
+        ViewData["Finalize"] = model;
+        return View(nameof(Preview), BuildPreview(race));
     }
 
     [HttpPost("Race/{id:int}/Edit")]
@@ -76,10 +87,16 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
         var current = await raceService.GetPreviewAsync(id, userId, cancellationToken);
         if (current?.CanEdit != true) return NotFound();
 
+        if (current.Status != RaceStatus.Draft && model.StartDate is DateTime start &&
+            (start <= current.Now.UtcDateTime || !RaceSchedule.ValidWindow(start, current.Schedule.PublishAtUtc,
+                current.Schedule.OpensUtc, current.Schedule.ClosesUtc)))
+            ModelState.AddModelError(nameof(model.StartDate), "Choose a future start after registration opens and no earlier than its deadline.");
         var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
         var request = await ReadRaceRequestAsync(model);
         if (request is null)
         {
+            if (!isAjax && current.Status == RaceStatus.Draft)
+                ViewData["OwnedClubs"] = await clubs.GetOwnedAsync(userId, cancellationToken);
             return isAjax
                 ? UnprocessableEntity(new
                 {
@@ -121,21 +138,17 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
         return File(banner.Data, banner.ContentType);
     }
 
+    [AllowAnonymous]
+    [HttpGet("Race/{id:int}/Tools")]
     [HttpGet("Race/{id:int}/ClubTools")]
     public async Task<IActionResult> ClubTools(int id, CancellationToken cancellationToken)
     {
         var userId = userManager.GetUserId(User);
-        if (userId is null) return Challenge();
         var race = await raceService.GetPreviewAsync(id, userId, cancellationToken);
-        if (race?.ClubId is not int clubId || race.Status == RaceStatus.Draft) return NotFound();
-
-        var entrants = race.Status is RaceStatus.RegistrationClosed or RaceStatus.InProgress
-            ? await raceService.GetClubRaceEntrantsAsync(id, userId, cancellationToken)
-            : null;
-        var standings = race.Status == RaceStatus.Completed
-            ? await raceService.GetClubRaceStandingsAsync(id, userId, cancellationToken)
-            : null;
-        return View(new ClubRaceToolsViewModel(race, clubId, entrants, standings));
+        if (race is null || race.Status == RaceStatus.Draft) return NotFound();
+        var entrants = race.IsOrganizer ? await raceService.GetEntrantsAsync(id, userId!, cancellationToken) : null;
+        var standings = race.HasResults ? await raceService.GetStandingsAsync(id, userId, cancellationToken) : null;
+        return View(new ClubRaceToolsViewModel(race, race.ClubId, entrants, standings));
     }
 
     [HttpPost("Race/{id:int}/PublishToClub")]
@@ -144,7 +157,7 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
         var userId = userManager.GetUserId(User);
         if (userId is null) return Challenge();
         if (!ModelState.IsValid || clubId <= 0) return BadRequest();
-        return (await raceService.PublishForClubAsync(id, clubId, userId, cancellationToken)).ToHttpResult();
+        return (await raceService.PublishAsync(id, userId, null, null, null, false, null, clubId, cancellationToken)).ToHttpResult();
     }
 
     [HttpPost("Race/{id:int}/Register")]
@@ -155,12 +168,27 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
         return (await raceService.RegisterAsync(id, userId, cancellationToken)).ToHttpResult();
     }
 
+    [HttpPost("Race/{id:int}/Registration")]
+    public async Task<IActionResult> Registration(int id, [FromForm] string decision, [FromForm] string? riderId, CancellationToken token)
+    {
+        var userId = userManager.GetUserId(User)!;
+        return (await raceService.ChangeRegistrationAsync(id, userId, riderId ?? userId, decision, token)).ToHttpResult();
+    }
+
+    [HttpPost("Race/{id:int}/Transition")]
+    public async Task<IActionResult> Transition(int id, [FromForm] string decision, CancellationToken token)
+    {
+        var result = await raceService.TransitionAsync(id, userManager.GetUserId(User)!, decision, token);
+        return decision == "delete" && result == ClubActionResult.Success
+            ? RedirectToAction(nameof(Mine)) : result.ToHttpResult();
+    }
+
     [HttpGet("Race/{id:int}/Entrants")]
     public async Task<IActionResult> Entrants(int id, CancellationToken cancellationToken)
     {
         var userId = userManager.GetUserId(User);
         if (userId is null) return Challenge();
-        var entrants = await raceService.GetClubRaceEntrantsAsync(id, userId, cancellationToken);
+        var entrants = await raceService.GetEntrantsAsync(id, userId, cancellationToken);
         return entrants is null ? NotFound() : Ok(entrants);
     }
 
@@ -172,16 +200,16 @@ public class RaceController(RaceService raceService, UserManager<User> userManag
         if (userId is null) return Challenge();
         if (!ModelState.IsValid) return ValidationProblem(ModelState);
         if (results is null) return BadRequest();
-        return (await raceService.RecordClubRaceResultsAsync(id, userId, results, cancellationToken)).ToHttpResult();
+        return (await raceService.RecordResultsAsync(id, userId, results, cancellationToken)).ToHttpResult();
     }
 
+    [AllowAnonymous]
     [HttpGet("Race/{id:int}/Standings")]
     public async Task<IActionResult> Standings(int id, CancellationToken cancellationToken)
     {
         var userId = userManager.GetUserId(User);
-        if (userId is null) return Challenge();
-        var standings = await raceService.GetClubRaceStandingsAsync(id, userId, cancellationToken);
-        return standings is null ? NotFound() : Ok(standings);
+        var standings = await raceService.GetStandingsAsync(id, userId, cancellationToken);
+        return standings is null ? NotFound() : Ok(standings.Select(s => s with { UserId = null }));
     }
 
     private RacePreviewViewModel BuildPreview(RaceDetailsDto race, RaceInputModel? postedEditor = null, bool newBanner = false)

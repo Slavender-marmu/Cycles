@@ -1,13 +1,18 @@
 @using BicycleRacing.Services.Models
+@using BicycleRacing.Database.Enums
 @model IReadOnlyList<RaceDiscoveryItem>
 @{
-    ViewData["Title"] = "Races";
+    var mine = ViewData["Mine"] is true;
+    ViewData["Title"] = mine ? "My races" : "Races";
 }
 
-<h1>Races</h1>
+<div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-3">
+    <h1>@ViewData["Title"]</h1>
+    <a class="btn btn-success" asp-action="Edit">Organize a race</a>
+</div>
 @if (Model.Count == 0)
 {
-    <p>No published races are available.</p>
+    <p>@(mine ? "Your races and registrations will appear here." : "No published races are available.")</p>
 }
 else
 {
@@ -16,6 +21,14 @@ else
         {
             <li class="list-group-item px-0 py-3">
                 <h2 class="h5 mb-1"><a asp-action="Preview" asp-route-id="@race.Id">@race.Name</a></h2>
+                @if (race.IsOrganizer)
+                {
+                    <span class="badge bg-success">Organizer</span>
+                }
+                @if (race.Registration.HasValue && race.Status != RaceStatus.Cancelled)
+                {
+                    <span class="badge bg-light text-dark border">Entry · @race.Registration</span>
+                }
                 <div class="text-muted">
                     @Html.DisplayFor(_ => race.Category) · @Html.DisplayFor(_ => race.Status)
                     @if (race.ClubName is not null)

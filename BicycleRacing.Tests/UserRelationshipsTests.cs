@@ -100,12 +100,12 @@ public class UserRelationshipsTests : IAsyncLifetime
         database.ChangeTracker.Clear();
 
         var savedRace = await database.Races.Include(race => race.Organizers)
-            .Include(race => race.Participants).SingleAsync(saved => saved.Id == race.Id);
+            .Include(race => race.Registrations).SingleAsync(saved => saved.Id == race.Id);
         var organizer = await database.Users.Include(user => user.OrganizedRaces)
             .SingleAsync(user => user.Id == users[0].Id);
 
         Assert.Equal(2, savedRace.Organizers.Count);
-        Assert.Empty(savedRace.Participants);
+        Assert.Empty(savedRace.Registrations);
         Assert.Equal(2, organizer.OrganizedRaces.Count);
 
         database.Races.Remove(savedRace);

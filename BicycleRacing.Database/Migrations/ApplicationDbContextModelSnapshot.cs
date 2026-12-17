@@ -149,6 +149,12 @@ namespace BicycleRacing.Database.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("ArchivedClubRace")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("Capacity")
+                        .HasColumnType("int");
+
                     b.Property<int>("Category")
                         .HasColumnType("int");
 
@@ -162,6 +168,9 @@ namespace BicycleRacing.Database.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("PreliminaryAtUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("PublishAtUtc")
                         .HasColumnType("datetime2");
@@ -223,6 +232,27 @@ namespace BicycleRacing.Database.Migrations
                     b.ToTable("RaceBanners");
                 });
 
+            modelBuilder.Entity("BicycleRacing.Database.Entities.RaceRegistration", b =>
+                {
+                    b.Property<int>("RaceId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("RegisteredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("RaceId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RaceParticipants", (string)null);
+                });
+
             modelBuilder.Entity("BicycleRacing.Database.Entities.Score", b =>
                 {
                     b.Property<int>("Id")
@@ -231,13 +261,16 @@ namespace BicycleRacing.Database.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("Placement")
+                    b.Property<int>("Outcome")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Placement")
                         .HasColumnType("int");
 
                     b.Property<int>("RaceId")
                         .HasColumnType("int");
 
-                    b.Property<long>("Time")
+                    b.Property<long?>("Time")
                         .HasColumnType("bigint");
 
                     b.Property<string>("UserId")
@@ -482,21 +515,6 @@ namespace BicycleRacing.Database.Migrations
                     b.ToTable("RaceOrganizers");
                 });
 
-            modelBuilder.Entity("RaceParticipants", b =>
-                {
-                    b.Property<int>("RaceId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("UserId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("RaceId", "UserId");
-
-                    b.HasIndex("UserId");
-
-                    b.ToTable("RaceParticipants");
-                });
-
             modelBuilder.Entity("UserFriends", b =>
                 {
                     b.Property<string>("UserId")
@@ -580,6 +598,25 @@ namespace BicycleRacing.Database.Migrations
                         .IsRequired();
 
                     b.Navigation("Race");
+                });
+
+            modelBuilder.Entity("BicycleRacing.Database.Entities.RaceRegistration", b =>
+                {
+                    b.HasOne("BicycleRacing.Database.Entities.Race", "Race")
+                        .WithMany("Registrations")
+                        .HasForeignKey("RaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BicycleRacing.Database.Entities.User", "User")
+                        .WithMany("Registrations")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Race");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("BicycleRacing.Database.Entities.Score", b =>
@@ -666,21 +703,6 @@ namespace BicycleRacing.Database.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("RaceParticipants", b =>
-                {
-                    b.HasOne("BicycleRacing.Database.Entities.Race", null)
-                        .WithMany()
-                        .HasForeignKey("RaceId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("BicycleRacing.Database.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("UserFriends", b =>
                 {
                     b.HasOne("BicycleRacing.Database.Entities.User", null)
@@ -705,12 +727,16 @@ namespace BicycleRacing.Database.Migrations
 
             modelBuilder.Entity("BicycleRacing.Database.Entities.Race", b =>
                 {
+                    b.Navigation("Registrations");
+
                     b.Navigation("Scores");
                 });
 
             modelBuilder.Entity("BicycleRacing.Database.Entities.User", b =>
                 {
                     b.Navigation("ClubMemberships");
+
+                    b.Navigation("Registrations");
 
                     b.Navigation("Scores");
                 });

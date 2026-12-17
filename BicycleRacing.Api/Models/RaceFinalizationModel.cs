@@ -8,6 +8,9 @@ public sealed class RaceFinalizationModel : IValidatableObject
     public DateTime? PublishAtUtc { get; set; }
     public DateTime? RegistrationStartsUtc { get; set; }
     public DateTime? RegistrationEndsUtc { get; set; }
+    [Range(1, int.MaxValue)]
+    public int? Capacity { get; set; }
+    public int? ClubId { get; set; }
     public bool RequestApproval { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

@@ -1,79 +1,112 @@
+@using BicycleRacing.Database.Enums
+@using BicycleRacing.Database.Entities
 @model ClubRaceToolsViewModel
 @{
-    ViewData["Title"] = Model.Race.Name;
+    var race = Model.Race;
+    ViewData["Title"] = race.Name;
+    var confirmed = Model.Entrants?.Where(e => e.Status == RegistrationStatus.Confirmed).ToList();
 }
 
-<p><a asp-controller="Clubs" asp-action="ClubPage" asp-route-id="@Model.ClubId">Back to club</a></p>
-<h1>@Model.Race.Name</h1>
-<p><a asp-action="Preview" asp-route-id="@Model.Race.Id">Race preview</a></p>
+@if (Model.ClubId.HasValue)
+{
+    <a asp-controller="Clubs" asp-action="ClubPage" asp-route-id="@Model.ClubId">Back to club</a>
+}
+<h1>@race.Name</h1>
+<p><a asp-action="Preview" asp-route-id="@race.Id">Race preview</a> · @Html.DisplayFor(_ => race.Status)</p>
 <p class="alert alert-info" data-club-feedback role="status" hidden></p>
 
+@if (race.Status == RaceStatus.Preliminary)
+{
+    <p>Preliminary results can be corrected until @race.Schedule.ConfirmationUtc?.ToString("dd MMM yyyy, HH:mm") UTC.
+        The organizer can then confirm the standings.</p>
+}
 @if (Model.Standings is not null)
 {
     <h2 class="h4">Standings</h2>
-    @if (Model.Standings.Count == 0)
-    {
-        <p>No results recorded.</p>
-    }
-    else
-    {
-        <table class="table table-sm">
-            <thead>
-                <tr><th scope="col">Place</th><th scope="col">Rider</th><th scope="col">Finishing time</th></tr>
-            </thead>
-            <tbody>
-            @foreach (var score in Model.Standings)
-            {
-                <tr>
-                    <td>@score.Placement</td>
-                    <th scope="row">@(score.DisplayName ?? score.Username ?? "Rider")</th>
-                    <td>@score.Time.ToString("c")</td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    }
+    <table class="table">
+        <thead><tr><th>Place</th><th>Rider</th><th>Result</th></tr></thead>
+        <tbody>
+        @foreach (var score in Model.Standings)
+        {
+            <tr>
+                <td>@(score.Placement?.ToString() ?? (score.Time.HasValue ? "Unranked" : "—"))</td>
+                <th scope="row">@(score.DisplayName ?? score.Username ?? "Rider")</th>
+                <td>@(score.Time?.ToString("c") ?? score.Outcome.ToString())</td>
+            </tr>
+        }
+        </tbody>
+    </table>
 }
-else if (Model.Entrants is not null)
+@if (race.IsOrganizer && (race.BeforeStart || race.Status == RaceStatus.InProgress || race.CanConfirm))
 {
-    <h2 class="h4">Record results</h2>
-    @if (Model.Entrants.Count == 0)
+    var action = race.BeforeStart ? "cancel" : race.CanConfirm ? "confirm" : "finish";
+    var label = race.BeforeStart ? "Cancel race" : race.CanConfirm ? "Confirm final standings" : "Finish race";
+    <form asp-action="Transition" asp-route-id="@race.Id" method="post" class="mb-4" data-club-action data-reload
+          data-confirm="@label for all riders?">
+        <input type="hidden" name="decision" value="@action" />
+        <button class="btn @(race.BeforeStart ? "btn-outline-danger" : "btn-success")" type="submit">@label</button>
+    </form>
+}
+@if (Model.Entrants is not null && race.BeforeStart)
+{
+    <h2 class="h4">Participants · @race.Confirmed confirmed</h2>
+    @if (race.Full) { <p>No places left. A rider must withdraw or be removed before another approval.</p> }
+    @if (Model.Entrants.Count == 0) { <p>No applications yet.</p> }
+    @foreach (var rider in Model.Entrants)
     {
-        <p>No riders registered.</p>
-    }
-    else
-    {
-        <p>Enter a place and finishing time for each rider who finished. Leave both fields blank for other riders.</p>
-        <form asp-action="RecordResults" asp-route-id="@Model.Race.Id" method="post" data-club-action data-result-form data-reload>
-            <div class="table-responsive">
-                <table class="table table-sm">
-                    <thead>
-                        <tr><th scope="col">Rider</th><th scope="col">Place</th><th scope="col">Finishing time</th></tr>
-                    </thead>
-                    <tbody>
-                    @foreach (var rider in Model.Entrants)
-                    {
-                        var name = rider.DisplayName ?? rider.Username ?? "Rider";
-                        <tr data-rider-id="@rider.UserId">
-                            <th scope="row">@name</th>
-                            <td>
-                                <input class="form-control" type="number" min="1" step="1" name="placement"
-                                       aria-label="Place for @name" />
-                            </td>
-                            <td>
-                                <input class="form-control" name="time" placeholder="hh:mm:ss"
-                                       aria-label="Finishing time for @name" />
-                            </td>
-                        </tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
-            <button class="btn btn-primary" type="submit">Save results and complete race</button>
+        <form asp-action="Registration" asp-route-id="@race.Id" method="post" data-club-action data-reload
+              class="d-flex flex-wrap gap-2 align-items-center border-bottom py-3">
+            <input type="hidden" name="riderId" value="@rider.UserId" />
+            <strong>@(rider.DisplayName ?? rider.Username)</strong>
+            <span class="me-auto">@rider.Status @(rider.IsOrganizer ? "· Unranked" : "")</span>
+            @if (rider.Status == RegistrationStatus.Pending)
+            {
+                <button type="submit" class="btn btn-success" name="decision" value="approve" disabled="@race.Full">Approve</button>
+                <button type="submit" class="btn btn-outline-danger" name="decision" value="reject">Reject</button>
+            }
+            else
+            {
+                <button type="submit" class="btn btn-outline-danger" name="decision" value="remove">Remove</button>
+            }
         </form>
     }
 }
-else
+@if (race.CanRecord && confirmed is not null)
+{
+    <h2 class="h4 mt-4">Record results</h2>
+    @if (confirmed.Count == 0)
+    {
+        <p>No confirmed riders.</p>
+    }
+    else
+    {
+        <p>Enter a time for every finisher. Choose DNS for a non-starter, DNF for a rider who did not finish, or DSQ for a disqualification.</p>
+        <form asp-action="RecordResults" asp-route-id="@race.Id" method="post" data-club-action data-result-form data-reload>
+            @foreach (var rider in confirmed)
+            {
+                var score = Model.Standings?.FirstOrDefault(s => s.UserId == rider.UserId);
+                var name = rider.DisplayName ?? rider.Username ?? "Rider";
+                <div class="row g-2 align-items-center mb-3" data-rider-id="@rider.UserId">
+                    <strong class="col-sm-5">@name @(rider.IsOrganizer ? "· Unranked" : "")</strong>
+                    <div class="col-5 col-sm-3">
+                        <select name="outcome" class="form-select" aria-label="Outcome for @name">
+                            @foreach (var outcome in Enum.GetValues<FinishStatus>())
+                            {
+                                <option value="@((int)outcome)" selected="@(score?.Outcome == outcome)">@outcome</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-7 col-sm-4">
+                        <input class="form-control" name="time" placeholder="hh:mm:ss" aria-label="Finishing time for @name"
+                               value="@score?.Time?.ToString("c")" pattern="([0-9]+\.)?[0-9]{2}:[0-5][0-9]:[0-5][0-9](\.[0-9]{1,7})?" />
+                    </div>
+                </div>
+            }
+            <button type="submit" class="btn btn-success">@(race.HasResults ? "Save corrections" : "Publish preliminary standings")</button>
+        </form>
+    }
+}
+else if (!race.HasResults && !race.IsOrganizer && race.Status != RaceStatus.Cancelled)
 {
     <p>Standings appear when the organizer posts results.</p>
 }

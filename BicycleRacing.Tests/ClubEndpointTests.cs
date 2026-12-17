@@ -156,7 +156,7 @@ public partial class EnterAccountTests
         race.StartDate = DateTimeOffset.UtcNow.AddHours(-1);
         await database.SaveChangesAsync();
         var closed = Assert.Single((await owner.GetFromJsonAsync<List<ClubRaceSummary>>(clubPath + "/Races"))!);
-        Assert.Equal(RaceStatus.RegistrationClosed, closed.Status);
+        Assert.Equal(RaceStatus.InProgress, closed.Status);
         Assert.False(closed.CanRegister);
         Assert.Equal(HttpStatusCode.Conflict, await ClubPostAsync(owner, racePath + "/Register", ownerToken));
         var toolsPage = await owner.GetStringAsync(racePath + "/ClubTools");
@@ -170,10 +170,14 @@ public partial class EnterAccountTests
         Assert.Equal(HttpStatusCode.NoContent, await PostClubResultsAsync(owner, racePath, ownerToken, result));
         var standings = (await rider.GetFromJsonAsync<List<ClubRaceStanding>>(racePath + "/Standings"))!;
         Assert.Equal(result.Time, Assert.Single(standings).Time);
+        Assert.Null(standings[0].UserId);
+        using var anonymous = app.CreateAccountClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(racePath + "/Standings")).StatusCode);
         var standingsPage = await rider.GetStringAsync(racePath + "/ClubTools");
         Assert.Contains("Standings", standingsPage);
         Assert.Contains("00:45:00", standingsPage);
-        Assert.Equal(HttpStatusCode.Conflict, await PostClubResultsAsync(owner, racePath, ownerToken, result));
+        Assert.Equal(HttpStatusCode.NoContent, await PostClubResultsAsync(owner, racePath, ownerToken, result));
+        Assert.Single(await database.Scores.AsNoTracking().ToListAsync());
     }
 
     private static async Task<string> ClubRequestTokenAsync(HttpClient client)

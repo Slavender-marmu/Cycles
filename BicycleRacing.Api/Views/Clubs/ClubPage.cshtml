@@ -103,12 +103,16 @@ else
                                 {
                                     <form asp-controller="Race" asp-action="Register" asp-route-id="@race.Id" method="post"
                                           data-club-action data-reload>
-                                        <button class="btn btn-sm btn-outline-primary" type="submit">Register</button>
+                                        <button class="btn btn-sm btn-outline-primary" type="submit">@(race.RequestApproval ? "Apply" : "Register")</button>
                                     </form>
                                 }
                                 else if (race.IsRegistered)
                                 {
                                     <span>Registered</span>
+                                }
+                                else if (race.Registration.HasValue)
+                                {
+                                    <span>@race.Registration</span>
                                 }
                             </td>
                         </tr>
@@ -134,7 +138,7 @@ else
                               data-club-action data-reload>
                             <input type="hidden" name="clubId" value="@Model.Club.Id" />
                             <a asp-controller="Race" asp-action="Preview" asp-route-id="@draft.Id">@draft.Name</a>
-                            <button class="btn btn-sm btn-outline-primary" type="submit">Publish</button>
+                                    <button class="btn btn-sm btn-outline-primary" type="submit">Publish now · Open entry</button>
                         </form>
                     </li>
                 }

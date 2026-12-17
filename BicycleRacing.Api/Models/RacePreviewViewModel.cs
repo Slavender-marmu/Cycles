@@ -9,6 +9,7 @@ public class RacePreviewViewModel
 {
     private const string DateFormat = "dd MMM yyyy, HH:mm";
 
+    public required RaceDetailsDto Details { get; init; }
     public int Id { get; init; }
     public int? ClubId { get; init; }
     public string Name { get; init; } = string.Empty;
@@ -43,6 +44,7 @@ public class RacePreviewViewModel
     public static RacePreviewViewModel FromDetails(RaceDetailsDto race, string? bannerUrl = null,
         RaceInputModel? postedEditor = null) => new()
     {
+        Details = race,
         Id = race.Id,
         ClubId = race.ClubId,
         Name = race.Name,

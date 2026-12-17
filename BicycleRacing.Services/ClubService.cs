@@ -8,6 +8,10 @@ namespace BicycleRacing.Services;
 
 public class ClubService(ApplicationDbContext database)
 {
+    public Task<List<ClubSummary>> GetOwnedAsync(string userId, CancellationToken token) =>
+        Summaries(database.Clubs.Where(c => c.Memberships.Any(m => m.UserId == userId &&
+            m.Role == ClubRole.Owner)), userId).ToListAsync(token);
+
     public Task<List<ClubSummary>> GetDirectoryAsync(string userId, CancellationToken cancellationToken = default) =>
         Summaries(database.Clubs.OrderBy(club => club.Name).ThenBy(club => club.Id), userId)
             .ToListAsync(cancellationToken);

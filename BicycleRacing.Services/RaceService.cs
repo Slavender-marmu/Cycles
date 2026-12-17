@@ -35,11 +35,11 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
         CancellationToken cancellationToken = default)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-        var race = await VisibleRaces(organizerId).SingleOrDefaultAsync(candidate => candidate.Id == id
-            && candidate.Organizers.Any(organizer => organizer.Id == organizerId), cancellationToken);
+        var race = await LockedRace(id).SingleOrDefaultAsync(cancellationToken);
         if (race is null)
             return null;
 
+        if (!await CanUpdateAsync(id, organizerId, request, cancellationToken)) return null;
         ApplyDetails(race, request);
         if (request.Banner is not null)
         {
@@ -59,34 +59,73 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
         return saved;
     }
 
-    public async Task<bool> PublishAsync(int id, string organizerId, DateTime? publishAtUtc,
-        DateTime? registrationStartsUtc, DateTime? registrationEndsUtc, bool requestApproval, CancellationToken cancellationToken = default)
+    private async Task<bool> CanUpdateAsync(int id, string organizerId, CreateRaceRequest request, CancellationToken token)
     {
-        var organizerRaces = database.Races.Where(race => race.Id == id && race.ClubId == null
-            && race.Organizers.Any(organizer => organizer.Id == organizerId));
-        var updated = await organizerRaces.Where(race => race.Status == RaceStatus.Draft)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(race => race.Status, RaceStatus.Scheduled)
-                .SetProperty(race => race.PublishAtUtc, publishAtUtc)
-                .SetProperty(race => race.RegistrationStartsUtc, registrationStartsUtc)
-                .SetProperty(race => race.RegistrationEndsUtc, registrationEndsUtc)
-                .SetProperty(race => race.RequestApproval, requestApproval), cancellationToken);
-
-        return updated > 0 || await organizerRaces.AnyAsync(race => race.Status != RaceStatus.Draft, cancellationToken);
+        var current = await GetPreviewAsync(id, organizerId, token);
+        return current is { CanEdit: true } && (current.Status == RaceStatus.Draft ||
+            request.StartDate > current.Now && RaceSchedule.ValidWindow(request.StartDate.UtcDateTime,
+                current.Schedule.PublishAtUtc, current.Schedule.OpensUtc, current.Schedule.ClosesUtc));
     }
 
-    public async Task<List<RaceDiscoveryItem>> DiscoverAsync(string? viewerId, CancellationToken cancellationToken = default)
+    public async Task<ClubActionResult> PublishAsync(int id, string organizerId, DateTime? publishAtUtc,
+        DateTime? registrationStartsUtc, DateTime? registrationEndsUtc, bool requestApproval, int? capacity,
+        int? clubId, CancellationToken cancellationToken = default)
     {
-        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
-        var races = await VisibleRaces(viewerId).AsNoTracking()
-            .Where(race => race.Status != RaceStatus.Draft && (race.PublishAtUtc == null || race.PublishAtUtc <= utcNow))
-            .Select(race => new RaceDiscoveryItem(race.Id, race.Name, race.Category, race.Status, race.StartDate,
-                race.Club == null ? null : race.Club.Name))
-            .ToListAsync(cancellationToken);
+        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        var race = await LockedRace(id).SingleOrDefaultAsync(r => !r.ArchivedClubRace
+            && r.Organizers.Any(o => o.Id == organizerId), cancellationToken);
+        if (race is null) return ClubActionResult.NotFound;
+        if (clubId.HasValue && !await database.ClubMemberships.AnyAsync(m => m.ClubId == clubId &&
+                m.UserId == organizerId && m.Role == ClubRole.Owner, cancellationToken))
+            return ClubActionResult.Forbidden;
+        if (race.ClubId != null && race.ClubId != clubId) return ClubActionResult.Conflict;
+        if (race.Status != RaceStatus.Draft)
+            return race.ClubId == clubId && race.Status == RaceStatus.Published
+                ? ClubActionResult.Success : ClubActionResult.Conflict;
 
         var now = timeProvider.GetUtcNow();
-        return races.Select(race => race.ClubName is null ? race
-            : race with { Status = ClubRaceStatusAt(race.Status, race.StartDate, now) }).ToList();
+        if (capacity <= 0 || race.StartDate <= now || publishAtUtc <= now.UtcDateTime ||
+            !RaceSchedule.ValidWindow(race.StartDate.UtcDateTime, publishAtUtc, registrationStartsUtc, registrationEndsUtc))
+            return ClubActionResult.InvalidInput;
+
+        race.ClubId = clubId;
+        race.Status = RaceStatus.Published;
+        race.PublishAtUtc = publishAtUtc;
+        race.RegistrationStartsUtc = registrationStartsUtc;
+        race.RegistrationEndsUtc = registrationEndsUtc;
+        race.RequestApproval = requestApproval;
+        race.Capacity = capacity;
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ClubActionResult.Success;
+    }
+
+    public Task<List<RaceDiscoveryItem>> DiscoverAsync(string? viewerId, CancellationToken cancellationToken = default)
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        return ListAsync(VisibleRaces(viewerId).Where(race => race.Status != RaceStatus.Draft &&
+            (race.PublishAtUtc == null || race.PublishAtUtc <= now)), viewerId, cancellationToken);
+    }
+
+    public Task<List<RaceDiscoveryItem>> MyRacesAsync(string userId, CancellationToken cancellationToken) =>
+        ListAsync(VisibleRaces(userId).Where(r => r.Organizers.Any(o => o.Id == userId) ||
+            r.Registrations.Any(e => e.UserId == userId)), userId, cancellationToken);
+
+    private async Task<List<RaceDiscoveryItem>> ListAsync(IQueryable<Race> query, string? viewerId, CancellationToken token)
+    {
+        var rows = await query.AsNoTracking().Select(r => new
+        {
+            r.Id, r.Name, r.Category, Club = r.Club == null ? null : r.Club.Name,
+            IsOrganizer = viewerId != null && r.Organizers.Any(o => o.Id == viewerId),
+            Registration = r.Registrations.Where(e => e.UserId == viewerId)
+                .Select(e => (RegistrationStatus?)e.Status).FirstOrDefault(),
+            Schedule = new RaceSchedule(r.Status, r.StartDate, r.EndDate, r.PublishAtUtc,
+                r.RegistrationStartsUtc, r.RegistrationEndsUtc, r.PreliminaryAtUtc)
+        }).ToListAsync(token);
+        var now = timeProvider.GetUtcNow();
+        return rows.OrderBy(r => r.Schedule.Start).ThenBy(r => r.Id).Select(r =>
+            new RaceDiscoveryItem(r.Id, r.Name, r.Category, r.Schedule.At(now), r.Schedule.Start, r.Club,
+                r.IsOrganizer, r.Registration)).ToList();
     }
 
     public async Task<RaceDetailsDto?> GetPreviewAsync(int id, string? viewerId,
@@ -94,14 +133,12 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
     {
         var details = await RaceDetails(VisibleRaces(viewerId).Where(race => race.Id == id), viewerId)
             .SingleOrDefaultAsync(cancellationToken);
-        return details?.ClubId is null
-            ? details
-            : details with { Status = ClubRaceStatusAt(details.Status, details.StartDate, timeProvider.GetUtcNow()) };
+        return details?.At(timeProvider.GetUtcNow());
     }
 
     public Task<List<RaceDetailsDto>> GetDraftsAsync(string organizerId,
         CancellationToken cancellationToken = default) =>
-        RaceDetails(database.Races.Where(race => race.Status == RaceStatus.Draft
+        RaceDetails(VisibleRaces(organizerId).Where(race => race.Status == RaceStatus.Draft
                 && race.Organizers.Any(user => user.Id == organizerId)).OrderByDescending(race => race.Id), organizerId)
             .ToListAsync(cancellationToken);
 
@@ -115,9 +152,9 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
     private IQueryable<Race> VisibleRaces(string? userId)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        return database.Races.Where(race => race.Status == RaceStatus.Draft || race.PublishAtUtc > now
+        return database.Races.Where(race => !race.ArchivedClubRace && (race.Status == RaceStatus.Draft || race.PublishAtUtc > now
             ? userId != null && race.Organizers.Any(user => user.Id == userId)
-            : race.ClubId == null || (userId != null && race.Club!.Memberships.Any(member => member.UserId == userId)));
+            : race.ClubId == null || (userId != null && race.Club!.Memberships.Any(member => member.UserId == userId))));
     }
 
     private IQueryable<RaceDetailsDto> RaceDetails(IQueryable<Race> races, string? viewerId) =>
@@ -136,7 +173,14 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
                 WhereDescription = race.WhereDescription,
                 WhenDescription = race.WhenDescription,
                 HasBanner = database.RaceBanners.Any(image => image.RaceId == race.Id),
-                CanEdit = viewerId != null && race.Organizers.Any(organizer => organizer.Id == viewerId)
+                Schedule = new RaceSchedule(race.Status, race.StartDate, race.EndDate, race.PublishAtUtc,
+                    race.RegistrationStartsUtc, race.RegistrationEndsUtc, race.PreliminaryAtUtc),
+                RequestApproval = race.RequestApproval,
+                Capacity = race.Capacity,
+                Confirmed = race.Registrations.Count(e => e.Status == RegistrationStatus.Confirmed),
+                Registration = race.Registrations.Where(e => e.UserId == viewerId)
+                    .Select(e => (RegistrationStatus?)e.Status).FirstOrDefault(),
+                IsOrganizer = viewerId != null && race.Organizers.Any(organizer => organizer.Id == viewerId)
             });
 
     private static void ApplyDetails(Race race, CreateRaceRequest request)

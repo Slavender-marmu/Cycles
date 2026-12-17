@@ -1,0 +1,72 @@
+@using BicycleRacing.Database.Enums
+@model BicycleRacing.Services.Models.RaceDetailsDto
+
+<section class="mt-4 p-3 bg-light rounded" aria-label="Race registration">
+    <p class="alert alert-info" data-club-feedback role="status" hidden></p>
+    @if (Model.Status == RaceStatus.Draft)
+    {
+        <details>
+            <summary>Delete draft</summary>
+            <form asp-action="Transition" asp-route-id="@Model.Id" method="post" class="mt-2">
+                <button class="btn btn-outline-danger" name="decision" value="delete">Permanently delete draft</button>
+            </form>
+        </details>
+    }
+    else
+    {
+        @if (Model.Status == RaceStatus.Scheduled)
+        {
+            <p>Publishes @Model.Schedule.PublishAtUtc?.ToString("dd MMM yyyy, HH:mm") UTC</p>
+        }
+        @if (Model.BeforeStart)
+        {
+            <strong>@(Model.Full ? "Full" : Model.RequestApproval ? "Approval required" : "Open entry")</strong>
+            <span> · @Model.Confirmed @(Model.Capacity.HasValue ? $"of {Model.Capacity} places filled" : "confirmed")</span>
+            <p class="small mb-2">
+                @if (Model.Schedule.OpensUtc.HasValue)
+                {
+                    <span>Opens @Model.Schedule.OpensUtc.Value.ToString("dd MMM yyyy, HH:mm") UTC · </span>
+                }
+                Closes @((Model.Schedule.ClosesUtc ?? Model.StartDate.UtcDateTime).ToString("dd MMM yyyy, HH:mm")) UTC
+            </p>
+        }
+        @if (Model.Registration.HasValue && Model.Status != RaceStatus.Cancelled)
+        {
+            <p class="mb-2">Your entry · <strong>@Model.Registration</strong></p>
+        }
+        @if (Model.IsOrganizer && Model.BeforeStart)
+        {
+            <p class="small">As an organizer you can ride outside the standings.</p>
+        }
+        <div class="d-flex flex-wrap gap-2">
+            @if (Model.CanRegister && User.Identity?.IsAuthenticated != true)
+            {
+                <a class="btn btn-success" asp-controller="Account" asp-action="EnterAccount"
+                   asp-route-returnUrl="@Url.Action("Preview", "Race", new { id = Model.Id })">Sign in to register</a>
+            }
+            else if (Model.CanRegister)
+            {
+                <form asp-action="Register" asp-route-id="@Model.Id" method="post" data-club-action data-reload>
+                    <button class="btn btn-success" type="submit">@(Model.RequestApproval ? "Apply to race" : "Register")</button>
+                </form>
+            }
+            @if (Model.CanWithdraw)
+            {
+                <form asp-action="Registration" asp-route-id="@Model.Id" method="post" data-club-action data-reload>
+                    <input type="hidden" name="decision" value="withdraw" />
+                    <button class="btn btn-outline-danger" type="submit">Withdraw</button>
+                </form>
+            }
+            @if (Model.IsOrganizer || Model.HasResults)
+            {
+                <a class="btn btn-outline-success" asp-action="ClubTools" asp-route-id="@Model.Id">
+                    @(Model.HasResults ? "View standings" : "Participants and results")
+                </a>
+            }
+            @if (Model.Status == RaceStatus.Cancelled || Model.Status == RaceStatus.Abandoned)
+            {
+                <span>Registration is closed.</span>
+            }
+        </div>
+    }
+</section>
