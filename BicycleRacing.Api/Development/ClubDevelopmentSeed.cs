@@ -15,21 +15,21 @@ internal static class ClubDevelopmentSeed
     private const string GravelClubName = "Demo Gravel Club";
     private const string DraftName = "Demo Road Draft";
 
-    public static async Task SeedAsync(IServiceProvider services)
+    public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
-        await using var scope = services.CreateAsyncScope();
-        var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        await using var scope = serviceProvider.CreateAsyncScope();
+        var applicationDbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
         var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
-        await database.Database.MigrateAsync();
-        await using var transaction = await database.Database.BeginTransactionAsync();
+        await applicationDbContext.Database.MigrateAsync();
+        await using var transaction = await applicationDbContext.Database.BeginTransactionAsync();
 
-        var organizer = await GetOrCreateUserAsync(users, OrganizerId, "demo_club_organizer",
+        var organizer = await GetOrCreateUserAsync(userManager, OrganizerId, "demo_club_organizer",
             "club-organizer@example.test", "Demo Organizer");
-        var rider = await GetOrCreateUserAsync(users, RiderId, "demo_club_rider",
+        var rider = await GetOrCreateUserAsync(userManager, RiderId, "demo_club_rider",
             "club-rider@example.test", "Demo Rider");
 
-        if (!await database.Clubs.AnyAsync(club => club.Name == RoadClubName))
+        if (!await applicationDbContext.Clubs.AnyAsync(club => club.Name == RoadClubName))
         {
             var roadClub = new Club
             {
@@ -54,14 +54,14 @@ internal static class ClubDevelopmentSeed
             ];
             roadClub.Races = [open, pending, complete];
 
-            database.ClubMessages.AddRange(
+            applicationDbContext.ClubMessages.AddRange(
                 new ClubMessage { Club = roadClub, Author = organizer, Text = "Welcome to the Demo Road Club!", SentAt = now.AddMinutes(-10) },
                 new ClubMessage { Club = roadClub, Author = rider, Text = "See you at the next race.", SentAt = now.AddMinutes(-5) });
         }
 
-        if (!await database.Clubs.AnyAsync(club => club.Name == GravelClubName))
+        if (!await applicationDbContext.Clubs.AnyAsync(club => club.Name == GravelClubName))
         {
-            database.Clubs.Add(new Club
+            applicationDbContext.Clubs.Add(new Club
             {
                 Name = GravelClubName,
                 Description = "Join this club to try the membership controls.",
@@ -69,24 +69,25 @@ internal static class ClubDevelopmentSeed
             });
         }
 
-        if (!await database.Races.AnyAsync(race => race.Name == DraftName && race.Organizers.Any(user => user.Id == OrganizerId)))
-            database.Races.Add(CreateRace(DraftName, RaceStatus.Draft, now.AddDays(21), organizer));
+        if (!await applicationDbContext.Races.AnyAsync(race => race.Name == DraftName &&
+                race.Organizers.Any(user => user.Id == OrganizerId)))
+            applicationDbContext.Races.Add(CreateRace(DraftName, RaceStatus.Draft, now.AddDays(21), organizer));
 
-        RaceDevelopmentSeed.AddExamples(database, organizer, rider, now);
-        await database.SaveChangesAsync();
+        RaceDevelopmentSeed.AddExamples(applicationDbContext, organizer, rider, now);
+        await applicationDbContext.SaveChangesAsync();
         await transaction.CommitAsync();
         Console.WriteLine("Club and race examples are ready.");
     }
 
-    private static async Task<User> GetOrCreateUserAsync(UserManager<User> users, string id, string username, string email,
+    private static async Task<User> GetOrCreateUserAsync(UserManager<User> userManager, string id, string username, string email,
         string displayName)
     {
-        var existing = await users.FindByIdAsync(id);
+        var existing = await userManager.FindByIdAsync(id);
         if (existing is not null)
             return existing;
 
         var user = new User { Id = id, UserName = username, Email = email, EmailConfirmed = true, DisplayName = displayName };
-        var result = await users.CreateAsync(user, Password);
+        var result = await userManager.CreateAsync(user, Password);
         if (!result.Succeeded)
             throw new InvalidOperationException($"Could not create {email}: {string.Join(", ", result.Errors.Select(error => error.Description))}");
 

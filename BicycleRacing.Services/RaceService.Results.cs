@@ -16,27 +16,27 @@ public partial class RaceService
                 ? r.Time is null || r.Time <= TimeSpan.Zero : r.Time is not null)))
             return ClubActionResult.InvalidInput;
 
-        await using var tx = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+        await using var tx = await applicationDbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
         var race = await LockedRace(raceId).SingleOrDefaultAsync(token);
         var details = await GetPreviewAsync(raceId, userId, token);
         if (race is null || details is not { IsOrganizer: true }) return ClubActionResult.NotFound;
         if (!details.CanRecord) return ClubActionResult.Conflict;
 
-        var registered = await database.RaceRegistrations.Where(e => e.RaceId == raceId &&
+        var registered = await applicationDbContext.RaceRegistrations.Where(e => e.RaceId == raceId &&
             e.Status == RegistrationStatus.Confirmed).Select(e => e.UserId).ToListAsync(token);
         if (registered.Count != results.Count || !registered.ToHashSet().SetEquals(results.Select(r => r.UserId)))
             return ClubActionResult.InvalidInput;
 
-        var organizers = await database.Entry(race).Collection(r => r.Organizers).Query()
+        var organizers = await applicationDbContext.Entry(race).Collection(r => r.Organizers).Query()
             .Select(u => u.Id).ToListAsync(token);
-        var existing = await database.Scores.Where(s => s.RaceId == raceId).ToListAsync(token);
+        var existing = await applicationDbContext.Scores.Where(s => s.RaceId == raceId).ToListAsync(token);
         var scores = existing.Where(s => s.UserId != null).ToDictionary(s => s.UserId!);
         foreach (var result in results)
         {
             if (!scores.TryGetValue(result.UserId, out var score))
             {
                 score = new Score { RaceId = raceId, UserId = result.UserId };
-                database.Scores.Add(score);
+                applicationDbContext.Scores.Add(score);
                 existing.Add(score);
             }
             score.Time = result.Time;
@@ -55,7 +55,7 @@ public partial class RaceService
         }
         race.PreliminaryAtUtc ??= details.Now.UtcDateTime;
         race.Status = RaceStatus.Preliminary;
-        await database.SaveChangesAsync(token);
+        await applicationDbContext.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return ClubActionResult.Success;
     }

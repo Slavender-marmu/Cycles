@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Services;
 
-public class FriendshipService(ApplicationDbContext database)
+public class FriendshipService(ApplicationDbContext applicationDbContext)
 {
     public async Task AddFriendAsync(string userId, string friendId, CancellationToken cancellationToken = default)
     {
@@ -16,7 +16,7 @@ public class FriendshipService(ApplicationDbContext database)
         if (!friend.Friends.Contains(user))
             friend.Friends.Add(user);
 
-        await database.SaveChangesAsync(cancellationToken);
+        await applicationDbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task RemoveFriendAsync(string userId, string friendId, CancellationToken cancellationToken = default)
@@ -26,7 +26,7 @@ public class FriendshipService(ApplicationDbContext database)
         user.Friends.Remove(friend);
         friend.Friends.Remove(user);
 
-        await database.SaveChangesAsync(cancellationToken);
+        await applicationDbContext.SaveChangesAsync(cancellationToken);
     }
 
     private async Task<(User User, User Friend)> GetUsersAsync(
@@ -40,7 +40,7 @@ public class FriendshipService(ApplicationDbContext database)
             throw new ArgumentException("A user cannot be their own friend.", nameof(friendId));
         }
 
-        var users = await database.Users
+        var users = await applicationDbContext.Users
             .Where(user => user.Id == userId || user.Id == friendId)
             .Include(user => user.Friends)
             .ToListAsync(cancellationToken);

@@ -6,12 +6,12 @@ namespace BicycleRacing.Database;
 public static class DependencyInjection
 {
     public static IServiceCollection AddBicycleRacingDatabase(
-        this IServiceCollection services,
+        this IServiceCollection serviceCollection,
         string connectionString)
     {
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(connectionString));
+        serviceCollection.AddDbContext<ApplicationDbContext>(dbContextOptionsBuilder =>
+            dbContextOptionsBuilder.UseSqlServer(connectionString));
 
-        return services;
+        return serviceCollection;
     }
 }

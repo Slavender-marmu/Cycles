@@ -61,9 +61,9 @@ public class AccountService(
     public async Task<IReadOnlyList<string>> ValidateSignupPasswordAsync(string password)
     {
         var errors = new List<string>();
-        foreach (var validator in userManager.PasswordValidators)
+        foreach (var passwordValidator in userManager.PasswordValidators)
         {
-            var result = await validator.ValidateAsync(userManager, new User(), password);
+            var result = await passwordValidator.ValidateAsync(userManager, new User(), password);
             errors.AddRange(result.Errors.Select(error => error.Description));
         }
         return errors;

@@ -7,8 +7,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Database;
 
-public sealed class ApplicationUserStore(ApplicationDbContext database, IdentityErrorDescriber errors)
-    : UserStore<User, IdentityRole, ApplicationDbContext>(database, errors)
+public sealed class ApplicationUserStore(ApplicationDbContext applicationDbContext, IdentityErrorDescriber identityErrorDescriber)
+    : UserStore<User, IdentityRole, ApplicationDbContext>(applicationDbContext, identityErrorDescriber)
 {
     public override Task<IdentityResult> CreateAsync(User user, CancellationToken cancellationToken = default) =>
         SaveWithEmailCheckAsync(user, () => base.CreateAsync(user, cancellationToken), cancellationToken);

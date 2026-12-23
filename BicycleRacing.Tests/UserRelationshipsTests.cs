@@ -11,7 +11,7 @@ public class UserRelationshipsTests : IAsyncLifetime
 {
     private readonly SqliteConnection connection = new("Data Source=:memory:");
     private ApplicationDbContext database = null!;
-    private FriendshipService friendships = null!;
+    private FriendshipService friendshipService = null!;
 
     public async Task InitializeAsync()
     {
@@ -22,7 +22,7 @@ public class UserRelationshipsTests : IAsyncLifetime
         database.Users.AddRange(new User { Id = "alice" }, new User { Id = "bob" });
         await database.SaveChangesAsync();
         database.ChangeTracker.Clear();
-        friendships = new FriendshipService(database);
+        friendshipService = new FriendshipService(database);
     }
 
     public async Task DisposeAsync()
@@ -34,7 +34,7 @@ public class UserRelationshipsTests : IAsyncLifetime
     [Fact]
     public async Task AddingFriendPersistsBothDirections()
     {
-        await friendships.AddFriendAsync("alice", "bob");
+        await friendshipService.AddFriendAsync("alice", "bob");
         database.ChangeTracker.Clear();
 
         var alice = await database.Users.Include(user => user.Friends).SingleAsync(user => user.Id == "alice");
@@ -47,10 +47,10 @@ public class UserRelationshipsTests : IAsyncLifetime
     [Fact]
     public async Task AddingExistingFriendFromEitherSideDoesNotDuplicateLinks()
     {
-        await friendships.AddFriendAsync("alice", "bob");
+        await friendshipService.AddFriendAsync("alice", "bob");
         database.ChangeTracker.Clear();
-        await friendships.AddFriendAsync("bob", "alice");
-        await friendships.AddFriendAsync("alice", "bob");
+        await friendshipService.AddFriendAsync("bob", "alice");
+        await friendshipService.AddFriendAsync("alice", "bob");
         database.ChangeTracker.Clear();
 
         var users = await database.Users.Include(user => user.Friends).ToListAsync();
@@ -60,11 +60,11 @@ public class UserRelationshipsTests : IAsyncLifetime
     [Fact]
     public async Task RemovingFriendFromEitherSideRemovesBothDirectionsAndCanBeRepeated()
     {
-        await friendships.AddFriendAsync("alice", "bob");
+        await friendshipService.AddFriendAsync("alice", "bob");
         database.ChangeTracker.Clear();
-        await friendships.RemoveFriendAsync("bob", "alice");
+        await friendshipService.RemoveFriendAsync("bob", "alice");
         database.ChangeTracker.Clear();
-        await friendships.RemoveFriendAsync("alice", "bob");
+        await friendshipService.RemoveFriendAsync("alice", "bob");
         database.ChangeTracker.Clear();
 
         var users = await database.Users.Include(user => user.Friends).ToListAsync();
@@ -74,7 +74,7 @@ public class UserRelationshipsTests : IAsyncLifetime
     [Fact]
     public async Task SelfFriendshipsAreRejectedByServiceAndDatabase()
     {
-        await Assert.ThrowsAsync<ArgumentException>(() => friendships.AddFriendAsync("alice", "alice"));
+        await Assert.ThrowsAsync<ArgumentException>(() => friendshipService.AddFriendAsync("alice", "alice"));
         await Assert.ThrowsAsync<SqliteException>(() => database.Database.ExecuteSqlRawAsync(
             "INSERT INTO UserFriends (UserId, FriendId) VALUES ('alice', 'alice')"));
     }
@@ -82,7 +82,7 @@ public class UserRelationshipsTests : IAsyncLifetime
     [Fact]
     public async Task MissingFriendDoesNotCreateAnyLinks()
     {
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => friendships.AddFriendAsync("alice", "missing"));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => friendshipService.AddFriendAsync("alice", "missing"));
         database.ChangeTracker.Clear();
 
         var alice = await database.Users.Include(user => user.Friends).SingleAsync(user => user.Id == "alice");

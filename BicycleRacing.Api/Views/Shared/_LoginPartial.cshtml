@@ -2,14 +2,14 @@
 @using BicycleRacing.Database.Entities
 @inject SignInManager<User> SignInManager
 @inject UserManager<User> UserManager
-@inject BicycleRacing.Services.ProfileImageService ProfileImages
+@inject BicycleRacing.Services.ProfileImageService ProfileImageService
 
 <ul class="navbar-nav">
 @if (SignInManager.IsSignedIn(User))
 {
     var account = await UserManager.GetUserAsync(User);
     var username = account?.UserName ?? User.Identity?.Name ?? "";
-    var versions = account is null ? new Dictionary<string, Guid>() : await ProfileImages.GetVersionsAsync(account.Id);
+    var versions = account is null ? new Dictionary<string, Guid>() : await ProfileImageService.GetVersionsAsync(account.Id);
     var avatarUrl = versions.TryGetValue("avatar", out var version)
         ? Url.Page("/Account/Manage/Index", "ProfileImage", new { area = "Identity", kind = "avatar", v = version.ToString("N") }) : null;
     var profile = new ProfileViewModel(username, account?.DisplayName, null, avatarUrl, null);

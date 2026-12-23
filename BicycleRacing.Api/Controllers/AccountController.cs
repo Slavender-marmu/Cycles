@@ -10,7 +10,7 @@ namespace BicycleRacing.Api.Controllers;
 [AllowAnonymous]
 [AutoValidateAntiforgeryToken]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public class AccountController(AccountService accService) : Controller
+public class AccountController(AccountService accountService) : Controller
 {
     [HttpGet("enter-account")]
     public IActionResult EnterAccount(string? returnUrl = null)
@@ -69,9 +69,9 @@ public class AccountController(AccountService accService) : Controller
         {
             errors.AddRange(field switch
             {
-                "Signup.Username" => await accService.ValidateSignupUsernameAsync(input.Username),
-                "Signup.Email" => await accService.ValidateSignupEmailAsync(input.Email),
-                "Signup.Password" => await accService.ValidateSignupPasswordAsync(input.Password),
+                "Signup.Username" => await accountService.ValidateSignupUsernameAsync(input.Username),
+                "Signup.Email" => await accountService.ValidateSignupEmailAsync(input.Email),
+                "Signup.Password" => await accountService.ValidateSignupPasswordAsync(input.Password),
                 _ => []
             });
         }
@@ -81,7 +81,7 @@ public class AccountController(AccountService accService) : Controller
 
     private async Task<IActionResult> SignupAsync(EnterAccountViewModel model)
     {
-        var result = await accService.SignupAsync(new SignupRequest
+        var result = await accountService.SignupAsync(new SignupRequest
         {
             Username = model.Signup.Username,
             Email = model.Signup.Email,
@@ -132,7 +132,7 @@ public class AccountController(AccountService accService) : Controller
 
     private async Task<IActionResult> LoginAsync(EnterAccountViewModel model)
     {
-        var result = await accService.LoginAsync(new LoginRequest
+        var result = await accountService.LoginAsync(new LoginRequest
         {
             Email = model.Login.Email,
             Password = model.Login.Password,

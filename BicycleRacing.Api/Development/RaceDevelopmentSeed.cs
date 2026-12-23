@@ -6,9 +6,9 @@ namespace BicycleRacing.Api.Development;
 
 internal static class RaceDevelopmentSeed
 {
-    internal static void AddExamples(ApplicationDbContext database, User organizer, User rider, DateTimeOffset now)
+    internal static void AddExamples(ApplicationDbContext applicationDbContext, User organizer, User rider, DateTimeOffset now)
     {
-        var existing = database.Races.Where(r => r.Organizers.Any(o => o.Id == organizer.Id))
+        var existing = applicationDbContext.Races.Where(r => r.Organizers.Any(o => o.Id == organizer.Id))
             .Select(r => r.Name).ToHashSet();
 
         void Example(string name, int hours, RaceStatus status = RaceStatus.Published,
@@ -36,7 +36,7 @@ internal static class RaceDevelopmentSeed
                     RegisteredAtUtc = now.AddHours(Math.Min(-1, hours - 24)).UtcDateTime });
             if (preliminary.HasValue)
                 race.Scores.Add(new Score { User = rider, Placement = 1, Time = TimeSpan.FromMinutes(42) });
-            database.Races.Add(race);
+            applicationDbContext.Races.Add(race);
         }
 
         Example("Ridge draft", 240, RaceStatus.Draft);

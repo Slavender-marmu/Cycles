@@ -6,17 +6,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Services;
 
-public class ClubChatService(ApplicationDbContext database, ClubService clubs)
+public class ClubChatService(ApplicationDbContext applicationDbContext, ClubService clubService)
 {
     private const int PageSize = 50;
 
     public async Task<ClubChatPage?> GetMessagesAsync(int clubId, string userId, long? before, long? after,
         CancellationToken cancellationToken = default)
     {
-        if (await clubs.GetRoleAsync(clubId, userId, cancellationToken) is null)
+        if (await clubService.GetRoleAsync(clubId, userId, cancellationToken) is null)
             return null;
 
-        var query = database.ClubMessages
+        var query = applicationDbContext.ClubMessages
             .Where(message => message.ClubId == clubId && message.Club.Memberships.Any(member => member.UserId == userId));
 
         if (before.HasValue)
@@ -48,12 +48,13 @@ public class ClubChatService(ApplicationDbContext database, ClubService clubs)
         if (string.IsNullOrEmpty(message) || message.Length > 2000)
             return ClubActionResult.InvalidInput;
 
-        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-        if (await clubs.GetRoleAsync(clubId, userId, cancellationToken) is null)
+        await using var transaction = await applicationDbContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable, cancellationToken);
+        if (await clubService.GetRoleAsync(clubId, userId, cancellationToken) is null)
             return ClubActionResult.Forbidden;
 
-        database.ClubMessages.Add(new ClubMessage { ClubId = clubId, AuthorId = userId, Text = message });
-        await database.SaveChangesAsync(cancellationToken);
+        applicationDbContext.ClubMessages.Add(new ClubMessage { ClubId = clubId, AuthorId = userId, Text = message });
+        await applicationDbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return ClubActionResult.Success;
     }

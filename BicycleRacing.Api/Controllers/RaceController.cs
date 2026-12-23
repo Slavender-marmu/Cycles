@@ -12,7 +12,7 @@ namespace BicycleRacing.Api.Controllers;
 [Authorize]
 [AutoValidateAntiforgeryToken]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public class RaceController(RaceService raceService, ClubService clubs, UserManager<User> userManager) : Controller
+public class RaceController(RaceService raceService, ClubService clubService, UserManager<User> userManager) : Controller
 {
     [AllowAnonymous]
     [HttpGet("Races")]
@@ -54,7 +54,7 @@ public class RaceController(RaceService raceService, ClubService clubs, UserMana
         var race = await raceService.GetPreviewAsync(id, userId, cancellationToken);
         if (race is null) return userId is null ? Challenge() : NotFound();
         if (race.Status == RaceStatus.Draft && userId != null)
-            ViewData["OwnedClubs"] = await clubs.GetOwnedAsync(userId, cancellationToken);
+            ViewData["OwnedClubs"] = await clubService.GetOwnedAsync(userId, cancellationToken);
         return View(BuildPreview(race));
     }
 
@@ -74,7 +74,7 @@ public class RaceController(RaceService raceService, ClubService clubs, UserMana
         }
         var race = await raceService.GetPreviewAsync(id, userId, cancellationToken);
         if (race is not { CanEdit: true, Status: RaceStatus.Draft, ClubId: null }) return NotFound();
-        ViewData["OwnedClubs"] = await clubs.GetOwnedAsync(userId, cancellationToken);
+        ViewData["OwnedClubs"] = await clubService.GetOwnedAsync(userId, cancellationToken);
         ViewData["Finalize"] = model;
         return View(nameof(Preview), BuildPreview(race));
     }
@@ -96,7 +96,7 @@ public class RaceController(RaceService raceService, ClubService clubs, UserMana
         if (request is null)
         {
             if (!isAjax && current.Status == RaceStatus.Draft)
-                ViewData["OwnedClubs"] = await clubs.GetOwnedAsync(userId, cancellationToken);
+                ViewData["OwnedClubs"] = await clubService.GetOwnedAsync(userId, cancellationToken);
             return isAjax
                 ? UnprocessableEntity(new
                 {

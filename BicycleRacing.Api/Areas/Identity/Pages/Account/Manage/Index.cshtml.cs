@@ -17,7 +17,7 @@ namespace BicycleRacing.Api.Areas.Identity.Pages.Account.Manage;
 [RequestSizeLimit(10 * 1024 * 1024)]
 [RequestFormLimits(MultipartBodyLengthLimit = 10 * 1024 * 1024)]
 public class IndexModel(UserManager<User> userManager, SignInManager<User> signInManager, IEmailSender emailSender,
-    ProfileImageService profileImages) : PageModel
+    ProfileImageService profileImageService) : PageModel
 {
     public ProfileInputModel Profile { get; set; } = new();
     public CustomizationInputModel Customization { get; set; } = new();
@@ -48,7 +48,7 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
         if (kind is not ("avatar" or "banner")) return NotFound();
         var userId = userManager.GetUserId(User);
         if (userId is null) return NotFound();
-        var image = await profileImages.GetAsync(userId, kind);
+        var image = await profileImageService.GetAsync(userId, kind);
         if (image is null) return NotFound();
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         return File(image.Data, image.ContentType);
@@ -94,9 +94,9 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
                     if (!await userManager.CheckPasswordAsync(user, Password.CurrentPassword)) errors.Add("The current password is incorrect.");
                     break;
                 case "Password.NewPassword":
-                    foreach (var validator in userManager.PasswordValidators)
+                    foreach (var passwordValidator in userManager.PasswordValidators)
                     {
-                        var result = await validator.ValidateAsync(userManager, user, Password.NewPassword);
+                        var result = await passwordValidator.ValidateAsync(userManager, user, Password.NewPassword);
                         errors.AddRange(result.Errors.Select(error => error.Description));
                     }
                     break;
@@ -142,8 +142,8 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
 
         user.DisplayName = Customization.DisplayName;
         user.Bio = Customization.Bio;
-        await profileImages.StageUpdateAsync(user.Id, "avatar", avatar, Customization.RemoveProfilePicture);
-        await profileImages.StageUpdateAsync(user.Id, "banner", banner, Customization.RemoveBannerImage);
+        await profileImageService.StageUpdateAsync(user.Id, "avatar", avatar, Customization.RemoveProfilePicture);
+        await profileImageService.StageUpdateAsync(user.Id, "banner", banner, Customization.RemoveBannerImage);
         // Identity and image storage use the same DbContext, so this saves them atomically.
         var result = await userManager.UpdateAsync(user);
         if (!result.Succeeded)
@@ -177,7 +177,7 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
 
     private async Task<ProfileViewModel> BuildProfileViewAsync(User user)
     {
-        var versions = await profileImages.GetVersionsAsync(user.Id);
+        var versions = await profileImageService.GetVersionsAsync(user.Id);
         string? ImageUrl(string kind) => versions.TryGetValue(kind, out var version)
             ? Url.Page("Index", "ProfileImage", new { kind, v = version.ToString("N") }) : null;
         return new(user.UserName ?? "", user.DisplayName, user.Bio,

@@ -4,32 +4,33 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Services;
 
-public class ProfileImageService(ApplicationDbContext database)
+public class ProfileImageService(ApplicationDbContext applicationDbContext)
 {
     // Stage changes in the shared context; the caller commits them with the account update.
     public async Task StageUpdateAsync(string userId, string kind, ImageUpload? upload, bool remove)
     {
         if (upload is null && !remove) return;
-        var image = await database.ProfileImages.SingleOrDefaultAsync(image => image.UserId == userId && image.Kind == kind);
+        var image = await applicationDbContext.ProfileImages
+            .SingleOrDefaultAsync(image => image.UserId == userId && image.Kind == kind);
         if (remove)
         {
-            if (image is not null) database.ProfileImages.Remove(image);
+            if (image is not null) applicationDbContext.ProfileImages.Remove(image);
             return;
         }
         if (image is null)
         {
             image = new ProfileImage { UserId = userId, Kind = kind };
-            database.ProfileImages.Add(image);
+            applicationDbContext.ProfileImages.Add(image);
         }
         image.Data = upload!.Data;
         image.ContentType = upload.ContentType;
         image.Version = Guid.NewGuid();
     }
 
-    public Task<ProfileImage?> GetAsync(string userId, string kind) => database.ProfileImages.AsNoTracking()
+    public Task<ProfileImage?> GetAsync(string userId, string kind) => applicationDbContext.ProfileImages.AsNoTracking()
         .SingleOrDefaultAsync(image => image.UserId == userId && image.Kind == kind);
 
-    public Task<Dictionary<string, Guid>> GetVersionsAsync(string userId) => database.ProfileImages.AsNoTracking()
+    public Task<Dictionary<string, Guid>> GetVersionsAsync(string userId) => applicationDbContext.ProfileImages.AsNoTracking()
         .Where(image => image.UserId == userId).Select(image => new { image.Kind, image.Version })
         .ToDictionaryAsync(image => image.Kind, image => image.Version);
 }

@@ -11,7 +11,7 @@ public partial class RaceService
     public async Task<List<ClubRaceSummary>?> GetClubRacesAsync(int clubId, string userId,
         CancellationToken cancellationToken = default)
     {
-        if (!await database.ClubMemberships.AnyAsync(m => m.ClubId == clubId && m.UserId == userId, cancellationToken))
+        if (!await applicationDbContext.ClubMemberships.AnyAsync(m => m.ClubId == clubId && m.UserId == userId, cancellationToken))
             return null;
         var now = timeProvider.GetUtcNow();
         var rows = await RaceDetails(VisibleRaces(userId).Where(r => r.ClubId == clubId &&
@@ -24,9 +24,9 @@ public partial class RaceService
 
     // Serialize decisions for the same race before reading the remaining seats.
     // SQLite takes a write lock at the start of the serializable transaction.
-    private IQueryable<Race> LockedRace(int id) => database.Database.IsSqlServer()
-        ? database.Races.FromSqlInterpolated($"SELECT * FROM [Races] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
-        : database.Races.Where(r => r.Id == id);
+    private IQueryable<Race> LockedRace(int id) => applicationDbContext.Database.IsSqlServer()
+        ? applicationDbContext.Races.FromSqlInterpolated($"SELECT * FROM [Races] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {id}")
+        : applicationDbContext.Races.Where(r => r.Id == id);
 
     public Task<ClubActionResult> RegisterAsync(int raceId, string userId, CancellationToken cancellationToken = default) =>
         ChangeRegistrationAsync(raceId, userId, userId, "register", cancellationToken);
@@ -34,14 +34,14 @@ public partial class RaceService
     public async Task<ClubActionResult> ChangeRegistrationAsync(int raceId, string actorId, string riderId,
         string action, CancellationToken token = default)
     {
-        await using var tx = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+        await using var tx = await applicationDbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
         if (await LockedRace(raceId).SingleOrDefaultAsync(token) == null) return ClubActionResult.NotFound;
         var race = await GetPreviewAsync(raceId, actorId, token);
         if (race is null || race.Status is RaceStatus.Draft or RaceStatus.Scheduled) return ClubActionResult.NotFound;
         var self = action is "register" or "withdraw";
         if (self ? actorId != riderId : !race.IsOrganizer) return ClubActionResult.Forbidden;
 
-        var entry = await database.RaceRegistrations.SingleOrDefaultAsync(e =>
+        var entry = await applicationDbContext.RaceRegistrations.SingleOrDefaultAsync(e =>
             e.RaceId == raceId && e.UserId == riderId, token);
         if (action == "register")
         {
@@ -51,7 +51,7 @@ public partial class RaceService
             if (entry == null)
             {
                 entry = new RaceRegistration { RaceId = raceId, UserId = riderId };
-                database.RaceRegistrations.Add(entry);
+                applicationDbContext.RaceRegistrations.Add(entry);
             }
             entry.RegisteredAtUtc = race.Now.UtcDateTime;
             entry.Status = race.RequestApproval ? RegistrationStatus.Pending : RegistrationStatus.Confirmed;
@@ -71,21 +71,21 @@ public partial class RaceService
             entry.Status = next.Value;
         }
 
-        await database.SaveChangesAsync(token);
+        await applicationDbContext.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return ClubActionResult.Success;
     }
 
     public async Task<ClubActionResult> TransitionAsync(int raceId, string actorId, string action, CancellationToken token)
     {
-        await using var tx = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
+        await using var tx = await applicationDbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
         var race = await LockedRace(raceId).SingleOrDefaultAsync(token);
         var details = await GetPreviewAsync(raceId, actorId, token);
         if (race is null || details is not { IsOrganizer: true }) return ClubActionResult.NotFound;
         switch (action)
         {
             case "delete" when details.Status == RaceStatus.Draft:
-                database.Races.Remove(race);
+                applicationDbContext.Races.Remove(race);
                 break;
             case "cancel" when details.BeforeStart:
                 race.Status = RaceStatus.Cancelled;
@@ -99,7 +99,7 @@ public partial class RaceService
             default:
                 return ClubActionResult.Conflict;
         }
-        await database.SaveChangesAsync(token);
+        await applicationDbContext.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return ClubActionResult.Success;
     }
@@ -108,7 +108,7 @@ public partial class RaceService
     {
         var race = await GetPreviewAsync(raceId, userId, token);
         if (race is not { IsOrganizer: true } || race.Status == RaceStatus.Draft) return null;
-        return await database.RaceRegistrations.Where(e => e.RaceId == raceId &&
+        return await applicationDbContext.RaceRegistrations.Where(e => e.RaceId == raceId &&
                 (e.Status == RegistrationStatus.Confirmed || e.Status == RegistrationStatus.Pending))
             .OrderBy(e => e.RegisteredAtUtc).ThenBy(e => e.User.UserName)
             .Select(e => new ClubRaceRider(e.UserId, e.User.DisplayName, e.User.UserName, e.Status,

@@ -7,13 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Services;
 
-public partial class RaceService(ApplicationDbContext database, TimeProvider timeProvider)
+public partial class RaceService(ApplicationDbContext applicationDbContext, TimeProvider timeProvider)
 {
 
     public async Task<int?> CreateDraftAsync(string organizerId, CreateRaceRequest request,
         CancellationToken cancellationToken = default)
     {
-        var organizer = await database.Users.SingleOrDefaultAsync(user => user.Id == organizerId, cancellationToken);
+        var organizer = await applicationDbContext.Users.SingleOrDefaultAsync(user => user.Id == organizerId, cancellationToken);
         if (organizer is null) return null;
 
         var race = new Race
@@ -23,18 +23,19 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
         };
 
         ApplyDetails(race, request);
-        database.Races.Add(race);
+        applicationDbContext.Races.Add(race);
         if (request.Banner is not null)
             AddBanner(race, request.Banner);
 
-        await database.SaveChangesAsync(cancellationToken);
+        await applicationDbContext.SaveChangesAsync(cancellationToken);
         return race.Id;
     }
 
     public async Task<RaceDetailsDto?> UpdateAsync(int id, string organizerId, CreateRaceRequest request,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await applicationDbContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable, cancellationToken);
         var race = await LockedRace(id).SingleOrDefaultAsync(cancellationToken);
         if (race is null)
             return null;
@@ -43,7 +44,7 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
         ApplyDetails(race, request);
         if (request.Banner is not null)
         {
-            var banner = await database.RaceBanners.FindAsync([id], cancellationToken);
+            var banner = await applicationDbContext.RaceBanners.FindAsync([id], cancellationToken);
             if (banner is null)
                 AddBanner(race, request.Banner);
             else
@@ -53,7 +54,7 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
             }
         }
 
-        await database.SaveChangesAsync(cancellationToken);
+        await applicationDbContext.SaveChangesAsync(cancellationToken);
         var saved = await GetPreviewAsync(id, organizerId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return saved;
@@ -71,11 +72,12 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
         DateTime? registrationStartsUtc, DateTime? registrationEndsUtc, bool requestApproval, int? capacity,
         int? clubId, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        await using var transaction = await applicationDbContext.Database.BeginTransactionAsync(
+            IsolationLevel.Serializable, cancellationToken);
         var race = await LockedRace(id).SingleOrDefaultAsync(r => !r.ArchivedClubRace
             && r.Organizers.Any(o => o.Id == organizerId), cancellationToken);
         if (race is null) return ClubActionResult.NotFound;
-        if (clubId.HasValue && !await database.ClubMemberships.AnyAsync(m => m.ClubId == clubId &&
+        if (clubId.HasValue && !await applicationDbContext.ClubMemberships.AnyAsync(m => m.ClubId == clubId &&
                 m.UserId == organizerId && m.Role == ClubRole.Owner, cancellationToken))
             return ClubActionResult.Forbidden;
         if (race.ClubId != null && race.ClubId != clubId) return ClubActionResult.Conflict;
@@ -95,7 +97,7 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
         race.RegistrationEndsUtc = registrationEndsUtc;
         race.RequestApproval = requestApproval;
         race.Capacity = capacity;
-        await database.SaveChangesAsync(cancellationToken);
+        await applicationDbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return ClubActionResult.Success;
     }
@@ -144,7 +146,7 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
 
     public Task<RaceBannerDto?> GetBannerAsync(int id, string? viewerId,
         CancellationToken cancellationToken = default) =>
-        database.RaceBanners.AsNoTracking()
+        applicationDbContext.RaceBanners.AsNoTracking()
             .Where(image => image.RaceId == id && VisibleRaces(viewerId).Any(race => race.Id == image.RaceId))
             .Select(image => new RaceBannerDto(image.Data, image.ContentType))
             .SingleOrDefaultAsync(cancellationToken);
@@ -152,7 +154,8 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
     private IQueryable<Race> VisibleRaces(string? userId)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        return database.Races.Where(race => !race.ArchivedClubRace && (race.Status == RaceStatus.Draft || race.PublishAtUtc > now
+        return applicationDbContext.Races.Where(race => !race.ArchivedClubRace &&
+            (race.Status == RaceStatus.Draft || race.PublishAtUtc > now
             ? userId != null && race.Organizers.Any(user => user.Id == userId)
             : race.ClubId == null || (userId != null && race.Club!.Memberships.Any(member => member.UserId == userId))));
     }
@@ -172,7 +175,7 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
                 WhoDescription = race.WhoDescription,
                 WhereDescription = race.WhereDescription,
                 WhenDescription = race.WhenDescription,
-                HasBanner = database.RaceBanners.Any(image => image.RaceId == race.Id),
+                HasBanner = applicationDbContext.RaceBanners.Any(image => image.RaceId == race.Id),
                 Schedule = new RaceSchedule(race.Status, race.StartDate, race.EndDate, race.PublishAtUtc,
                     race.RegistrationStartsUtc, race.RegistrationEndsUtc, race.PreliminaryAtUtc),
                 RequestApproval = race.RequestApproval,
@@ -196,7 +199,7 @@ public partial class RaceService(ApplicationDbContext database, TimeProvider tim
     }
 
     private void AddBanner(Race race, ImageUpload upload) =>
-        database.RaceBanners.Add(new RaceBanner
+        applicationDbContext.RaceBanners.Add(new RaceBanner
         {
             Race = race,
             Data = upload.Data,

@@ -5,7 +5,7 @@ using BicycleRacing.Database.Enums;
 
 namespace BicycleRacing.Database
 {
-    public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<User>(options)
+    public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> dbContextOptions) : IdentityDbContext<User>(dbContextOptions)
     {
         public DbSet<Race> Races => Set<Race>();
         public DbSet<RaceRegistration> RaceRegistrations => Set<RaceRegistration>();
