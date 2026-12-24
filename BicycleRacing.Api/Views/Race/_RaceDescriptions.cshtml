@@ -11,26 +11,26 @@
 
     <section id="race-what-panel" class="race-description-panel" role="tabpanel" aria-labelledby="race-what-tab" tabindex="0">
         <h2>What?</h2>
-        <p class="race-description-text" data-race-field="whatDescription">@(string.IsNullOrWhiteSpace(Model.WhatDescription) ? "No details added yet." : Model.WhatDescription)</p>
+        <p class="race-description-text" data-race-field="whatDescription">@(string.IsNullOrWhiteSpace(Model.Details.WhatDescription) ? "No details added yet." : Model.Details.WhatDescription)</p>
     </section>
     <section id="race-who-panel" class="race-description-panel" role="tabpanel" aria-labelledby="race-who-tab" tabindex="0">
         <h2>Who?</h2>
-        <p class="race-description-text" data-race-field="whoDescription">@(string.IsNullOrWhiteSpace(Model.WhoDescription) ? "No details added yet." : Model.WhoDescription)</p>
+        <p class="race-description-text" data-race-field="whoDescription">@(string.IsNullOrWhiteSpace(Model.Details.WhoDescription) ? "No details added yet." : Model.Details.WhoDescription)</p>
     </section>
     <section id="race-where-panel" class="race-description-panel" role="tabpanel" aria-labelledby="race-where-tab" tabindex="0">
         <h2>Where?</h2>
-        <p class="race-description-text" data-race-field="whereDescription">@(string.IsNullOrWhiteSpace(Model.WhereDescription) ? "No details added yet." : Model.WhereDescription)</p>
+        <p class="race-description-text" data-race-field="whereDescription">@(string.IsNullOrWhiteSpace(Model.Details.WhereDescription) ? "No details added yet." : Model.Details.WhereDescription)</p>
     </section>
     <section id="race-when-panel" class="race-description-panel" role="tabpanel" aria-labelledby="race-when-tab" tabindex="0">
         <h2>When?</h2>
-        <p class="race-description-text" data-race-field="whenDescription">@(string.IsNullOrWhiteSpace(Model.WhenDescription) ? "No details added yet." : Model.WhenDescription)</p>
+        <p class="race-description-text" data-race-field="whenDescription">@(string.IsNullOrWhiteSpace(Model.Details.WhenDescription) ? "No details added yet." : Model.Details.WhenDescription)</p>
         <dl class="race-dates">
             <div>
-                <dt>@Html.DisplayNameFor(model => model.StartDate)</dt>
+                <dt>@Html.DisplayNameFor(model => model.StartDateLabel)</dt>
                 <dd data-race-field="startDateLabel">@Model.StartDateLabel</dd>
             </div>
             <div>
-                <dt>@Html.DisplayNameFor(model => model.EndDate)</dt>
+                <dt>@Html.DisplayNameFor(model => model.EndDateLabel)</dt>
                 <dd data-race-field="endDateLabel">@Model.EndDateLabel</dd>
             </div>
         </dl>

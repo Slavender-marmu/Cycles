@@ -1,8 +1,9 @@
 using BicycleRacing.Database.Enums;
+using BicycleRacing.Services.Models.Dtos;
 
-namespace BicycleRacing.Services.Models;
+namespace BicycleRacing.Services.Models.Requests;
 
-public record CreateRaceRequest
+public record SaveRaceRequest
 {
     public required string Name { get; init; }
     public RaceCategory Category { get; init; }
@@ -12,5 +13,5 @@ public record CreateRaceRequest
     public string? WhoDescription { get; init; }
     public string? WhereDescription { get; init; }
     public string? WhenDescription { get; init; }
-    public ImageUpload? Banner { get; init; }
+    public ImageUploadDto? Banner { get; init; }
 }

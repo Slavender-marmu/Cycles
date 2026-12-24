@@ -1,7 +1,9 @@
 using System.Text.Encodings.Web;
-using BicycleRacing.Api.Models;
+using BicycleRacing.Api.Models.InputModels;
+using BicycleRacing.Api.Models.ViewModels;
 using BicycleRacing.Services;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Services.Models.Requests;
+using BicycleRacing.Services.Models.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

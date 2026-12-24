@@ -5,7 +5,6 @@ document.querySelectorAll("[data-race-descriptions]").forEach(descriptions => {
     const workspace = descriptions.closest("[data-race-workspace]");
     const wheel = tablist.querySelector("[data-race-wheel]");
     const navbar = document.querySelector("body > header .navbar");
-    const footer = document.querySelector("body > footer");
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (!tabs.length) return;
 
@@ -34,15 +33,9 @@ document.querySelectorAll("[data-race-descriptions]").forEach(descriptions => {
         });
     }
 
-    function updateFooterInset() {
-        const footerInset = footer ? Math.max(0, window.innerHeight - footer.getBoundingClientRect().top) : 0;
-        workspace.style.setProperty("--race-footer-inset", `${footerInset}px`);
-    }
-
     function resize() {
         const navbarBottom = Math.max(0, navbar?.getBoundingClientRect().bottom ?? 0);
         workspace.style.setProperty("--toolbar-offset", `${navbarBottom}px`);
-        updateFooterInset();
         const height = tablist.clientHeight;
         const width = tablist.clientWidth;
         if (!height || !width) return;
@@ -131,10 +124,8 @@ document.querySelectorAll("[data-race-descriptions]").forEach(descriptions => {
     resize();
     selectTab(0, true);
     window.addEventListener("resize", resize);
-    window.addEventListener("scroll", updateFooterInset, { passive: true });
     const observer = new ResizeObserver(resize);
     if (navbar) observer.observe(navbar);
-    if (footer) observer.observe(footer);
     observer.observe(workspace);
     reducedMotion.addEventListener("change", () => selectTab(selectedIndex, true));
 });

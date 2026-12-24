@@ -1,0 +1,110 @@
+@using System.Text.Json
+@using BicycleRacing.Database.Enums
+@using BicycleRacing.Services.Models.Dtos
+@using BicycleRacing.Services.Models.Enums
+@model IReadOnlyList<RaceDetailsDto>
+@{
+    ViewData["Title"] = "Search races";
+    var query = Context.Request.Query;
+    if (!Enum.TryParse<RaceSortOrder>(query["orderBy"].FirstOrDefault(), ignoreCase: true, out var orderBy)
+        || !Enum.IsDefined(orderBy))
+        orderBy = RaceSortOrder.CreationDate;
+
+    var tagFilters = new[]
+    {
+        (Name: "difficulty", Label: "Difficulty", Default: "All skill levels", Options: Html.GetEnumSelectList<RaceDifficulty>()),
+        (Name: "type", Label: "Type", Default: "All types", Options: Html.GetEnumSelectList<RaceCategory>())
+    };
+    var joinable = bool.TryParse(query["joinable"], out var joinableValue) && joinableValue;
+    var upcoming = !bool.TryParse(query["upcoming"].FirstOrDefault(), out var upcomingValue) || upcomingValue;
+}
+
+<h1 class="mb-3">Search races</h1>
+<form id="race-search" asp-action="Search" method="get" role="search">
+    <label class="visually-hidden" for="search">Race name</label>
+    <div class="input-group mb-4">
+        <input class="form-control" type="search" id="search" name="search" value="@query["search"]" placeholder="Race name" />
+        <button class="btn btn-primary" type="submit">Search</button>
+    </div>
+
+    <div class="row g-4">
+        <aside class="col-md-4 col-lg-3" aria-label="Race filters">
+            <label class="form-label fw-semibold" for="orderBy">Order by</label>
+            <select class="form-select" id="orderBy" name="orderBy">
+                @foreach (var option in Enum.GetValues<RaceSortOrder>())
+                {
+                    var value = JsonNamingPolicy.CamelCase.ConvertName(option.ToString());
+                    <option value="@value" selected="@(orderBy == option)">@Html.DisplayFor(_ => option)</option>
+                }
+            </select>
+
+            <hr />
+            <fieldset>
+                <legend class="h5">Tags</legend>
+                @foreach (var filter in tagFilters)
+                {
+                    <div class="dropdown mb-3">
+                        <label class="form-label" id="@filter.Name-label" for="@filter.Name">@filter.Label</label>
+                        <button class="form-select text-start" type="button" id="@filter.Name"
+                                data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                                aria-labelledby="@filter.Name-label @filter.Name">@filter.Default</button>
+                        <div class="dropdown-menu w-100 px-3" role="group" aria-labelledby="@filter.Name-label">
+                            @foreach (var option in filter.Options)
+                            {
+                                <label class="d-flex gap-2 py-1">
+                                    <input class="form-check-input" type="checkbox" name="@filter.Name" value="@option.Value"
+                                           checked="@(query[filter.Name].Contains(option.Value))" />
+                                    @option.Text
+                                </label>
+                            }
+                        </div>
+                    </div>
+                }
+            </fieldset>
+
+            <hr />
+            <fieldset>
+                <legend class="h5">Availability</legend>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="joinable" name="joinable" value="true" checked="@joinable" />
+                    <label class="form-check-label" for="joinable">Joinable</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="upcoming" name="upcoming" value="true" checked="@upcoming" />
+                    <label class="form-check-label" for="upcoming">Upcoming</label>
+                    <noscript><input type="hidden" name="upcoming" value="false" /></noscript>
+                </div>
+            </fieldset>
+        </aside>
+
+        <section class="col-md-8 col-lg-9" aria-labelledby="results-title">
+            <h2 class="h5 border-bottom pb-2" id="results-title">Results</h2>
+            <p class="text-muted">Race results will appear here.</p>
+        </section>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        const searchForm = document.getElementById("race-search");
+        for (const dropdown of searchForm.querySelectorAll(".dropdown")) {
+            const button = dropdown.querySelector("button");
+            const defaultLabel = button.textContent;
+            function updateLabel() {
+                const selected = dropdown.querySelectorAll("input:checked");
+                button.textContent = Array.from(selected, input => input.labels[0].textContent.trim()).join(", ") || defaultLabel;
+            }
+            dropdown.addEventListener("change", updateLabel);
+            updateLabel();
+        }
+
+        searchForm.addEventListener("formdata", ({ formData }) => {
+            formData.set("joinable", searchForm.elements.joinable.checked);
+            formData.set("upcoming", searchForm.elements.upcoming.checked);
+        });
+        searchForm.querySelector("aside").addEventListener("change", () => {
+            const params = new URLSearchParams(new FormData(searchForm));
+            history.replaceState(null, "", "?" + params);
+        });
+    </script>
+}

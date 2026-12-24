@@ -1,8 +1,11 @@
-using BicycleRacing.Api.Models;
+using BicycleRacing.Api.Models.InputModels;
+using BicycleRacing.Api.Models.ViewModels;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
 using BicycleRacing.Services;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Services.Models.Dtos;
+using BicycleRacing.Services.Models.Requests;
+using BicycleRacing.Services.Models.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +21,23 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
     [HttpGet("Races")]
     public async Task<IActionResult> Discover(CancellationToken cancellationToken) =>
         View(await raceService.DiscoverAsync(userManager.GetUserId(User), cancellationToken));
+
+    [AllowAnonymous]
+    [HttpGet("Races/Search")]
+    public async Task<IActionResult> Search([FromQuery] RaceSearchInputModel model, CancellationToken cancellationToken)
+    {
+        var request = new RaceSearchRequest
+        {
+            Search = model.Search,
+            OrderBy = model.OrderBy,
+            Difficulty = model.Difficulty,
+            Type = model.Type,
+            Upcoming = model.Upcoming,
+            Joinable = model.Joinable
+        };
+
+        return View(await raceService.FilterRaceSearchAsync(request, userManager.GetUserId(User), cancellationToken));
+    }
 
     [HttpGet("Races/Mine")]
     public async Task<IActionResult> Mine(CancellationToken token)
@@ -59,7 +79,7 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
     }
 
     [HttpPost("Race/{id:int}/Publish")]
-    public async Task<IActionResult> Publish(int id, RaceFinalizationModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> Publish(int id, RaceFinalizationInputModel model, CancellationToken cancellationToken)
     {
         var userId = userManager.GetUserId(User);
         if (userId is null) return Challenge();
@@ -68,8 +88,8 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
             var result = await raceService.PublishAsync(id, userId, model.SchedulePublish ? model.PublishAtUtc : null,
                 model.RegistrationStartsUtc, model.RegistrationEndsUtc, model.RequestApproval,
                 model.Capacity, model.ClubId, cancellationToken);
-            if (result == ClubActionResult.Success) return RedirectToAction(nameof(Preview), new { id });
-            if (result != ClubActionResult.InvalidInput) return result.ToHttpResult();
+            if (result == ServiceActionResult.Success) return RedirectToAction(nameof(Preview), new { id });
+            if (result != ServiceActionResult.InvalidInput) return result.ToHttpResult();
             ModelState.AddModelError("", "Choose a future start and publication time. Registration must open at or after publication and close by the start.");
         }
         var race = await raceService.GetPreviewAsync(id, userId, cancellationToken);
@@ -116,8 +136,8 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
             message = "Race saved.",
             race = new
             {
-                preview.Name, preview.CategoryLabel, preview.StatusLabel, preview.StartDateLabel, preview.EndDateLabel,
-                preview.WhatDescription, preview.WhoDescription, preview.WhereDescription, preview.WhenDescription,
+                saved.Name, preview.CategoryLabel, preview.StatusLabel, preview.StartDateLabel, preview.EndDateLabel,
+                saved.WhatDescription, saved.WhoDescription, saved.WhereDescription, saved.WhenDescription,
                 preview.BannerUrl
             }
         });
@@ -148,7 +168,7 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
         if (race is null || race.Status == RaceStatus.Draft) return NotFound();
         var entrants = race.IsOrganizer ? await raceService.GetEntrantsAsync(id, userId!, cancellationToken) : null;
         var standings = race.HasResults ? await raceService.GetStandingsAsync(id, userId, cancellationToken) : null;
-        return View(new ClubRaceToolsViewModel(race, race.ClubId, entrants, standings));
+        return View(new RaceManagementViewModel(race, entrants, standings));
     }
 
     [HttpPost("Race/{id:int}/PublishToClub")]
@@ -179,7 +199,7 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
     public async Task<IActionResult> Transition(int id, [FromForm] string decision, CancellationToken token)
     {
         var result = await raceService.TransitionAsync(id, userManager.GetUserId(User)!, decision, token);
-        return decision == "delete" && result == ClubActionResult.Success
+        return decision == "delete" && result == ServiceActionResult.Success
             ? RedirectToAction(nameof(Mine)) : result.ToHttpResult();
     }
 
@@ -193,7 +213,7 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
     }
 
     [HttpPost("Race/{id:int}/Results")]
-    public async Task<IActionResult> RecordResults(int id, [FromBody] List<ClubRaceResultInput>? results,
+    public async Task<IActionResult> RecordResults(int id, [FromBody] List<RaceResultRequest>? results,
         CancellationToken cancellationToken)
     {
         var userId = userManager.GetUserId(User);
@@ -220,11 +240,11 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
         return RacePreviewViewModel.FromDetails(race, bannerUrl, postedEditor);
     }
 
-    private async Task<CreateRaceRequest?> ReadRaceRequestAsync(RaceInputModel model)
+    private async Task<SaveRaceRequest?> ReadRaceRequestAsync(RaceInputModel model)
     {
         if (!ModelState.IsValid) return null;
 
-        ImageUpload? banner = null;
+        ImageUploadDto? banner = null;
         if (model.BannerImage is not null)
         {
             try
@@ -239,7 +259,7 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
             }
         }
 
-        return new CreateRaceRequest
+        return new SaveRaceRequest
         {
             Name = model.Name,
             Category = model.Category,

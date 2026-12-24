@@ -1,7 +1,8 @@
 using System.Data;
 using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Services.Models.Dtos;
+using BicycleRacing.Services.Models.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Services;
@@ -10,7 +11,7 @@ public class ClubChatService(ApplicationDbContext applicationDbContext, ClubServ
 {
     private const int PageSize = 50;
 
-    public async Task<ClubChatPage?> GetMessagesAsync(int clubId, string userId, long? before, long? after,
+    public async Task<ClubChatPageResult?> GetMessagesAsync(int clubId, string userId, long? before, long? after,
         CancellationToken cancellationToken = default)
     {
         if (await clubService.GetRoleAsync(clubId, userId, cancellationToken) is null)
@@ -27,7 +28,7 @@ public class ClubChatService(ApplicationDbContext applicationDbContext, ClubServ
             : query.OrderByDescending(message => message.Id);
 
         var messages = await query.Take(PageSize + 1)
-            .Select(message => new ClubChatMessage(message.Id, message.AuthorId,
+            .Select(message => new ClubChatMessageDto(message.Id, message.AuthorId,
                 message.Author == null ? null : message.Author.DisplayName,
                 message.Author == null ? null : message.Author.UserName, message.Text, message.SentAt))
             .ToListAsync(cancellationToken);
@@ -38,24 +39,24 @@ public class ClubChatService(ApplicationDbContext applicationDbContext, ClubServ
         if (!after.HasValue)
             messages.Reverse();
 
-        return new ClubChatPage(messages, hasMore);
+        return new ClubChatPageResult(messages, hasMore);
     }
 
-    public async Task<ClubActionResult> SendAsync(int clubId, string userId, string? text,
+    public async Task<ServiceActionResult> SendAsync(int clubId, string userId, string? text,
         CancellationToken cancellationToken = default)
     {
         var message = text?.Trim();
         if (string.IsNullOrEmpty(message) || message.Length > 2000)
-            return ClubActionResult.InvalidInput;
+            return ServiceActionResult.InvalidInput;
 
         await using var transaction = await applicationDbContext.Database.BeginTransactionAsync(
             IsolationLevel.Serializable, cancellationToken);
         if (await clubService.GetRoleAsync(clubId, userId, cancellationToken) is null)
-            return ClubActionResult.Forbidden;
+            return ServiceActionResult.Forbidden;
 
         applicationDbContext.ClubMessages.Add(new ClubMessage { ClubId = clubId, AuthorId = userId, Text = message });
         await applicationDbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return ClubActionResult.Success;
+        return ServiceActionResult.Success;
     }
 }

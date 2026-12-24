@@ -1,6 +1,6 @@
 using BicycleRacing.Database.Enums;
 
-namespace BicycleRacing.Services.Models;
+namespace BicycleRacing.Services.Models.Dtos;
 
 public record RaceDetailsDto
 {

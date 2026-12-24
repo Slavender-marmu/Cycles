@@ -1,4 +1,4 @@
-using BicycleRacing.Api.Models;
+using BicycleRacing.Api.Models.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 

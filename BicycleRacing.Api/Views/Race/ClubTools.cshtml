@@ -1,15 +1,15 @@
 @using BicycleRacing.Database.Enums
 @using BicycleRacing.Database.Entities
-@model ClubRaceToolsViewModel
+@model RaceManagementViewModel
 @{
     var race = Model.Race;
     ViewData["Title"] = race.Name;
     var confirmed = Model.Entrants?.Where(e => e.Status == RegistrationStatus.Confirmed).ToList();
 }
 
-@if (Model.ClubId.HasValue)
+@if (race.ClubId.HasValue)
 {
-    <a asp-controller="Clubs" asp-action="ClubPage" asp-route-id="@Model.ClubId">Back to club</a>
+    <a asp-controller="Clubs" asp-action="ClubPage" asp-route-id="@race.ClubId">Back to club</a>
 }
 <h1>@race.Name</h1>
 <p><a asp-action="Preview" asp-route-id="@race.Id">Race preview</a> · @Html.DisplayFor(_ => race.Status)</p>

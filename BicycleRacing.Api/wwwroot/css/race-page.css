@@ -143,18 +143,6 @@
     margin: .35rem 0 0;
 }
 
-.race-page-footer {
-    margin-top: 2rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid #e0e5e7;
-    color: #65716b;
-    font-size: .875rem;
-}
-
-.race-page-footer a {
-    color: #466252;
-}
-
 @media (max-width: 575px) {
     .race-page {
         width: calc(100% - 130px);

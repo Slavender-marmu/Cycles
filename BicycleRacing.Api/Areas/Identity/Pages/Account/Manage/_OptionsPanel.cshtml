@@ -1,3 +1,4 @@
+@using BicycleRacing.Api.Models.Validation
 @model BicycleRacing.Api.Areas.Identity.Pages.Account.Manage.IndexModel
 <section id="profile" class="settings-section" aria-labelledby="profile-heading">
     <h2 id="profile-heading">Profile</h2>
@@ -5,8 +6,8 @@
         <div class="text-danger" role="alert" data-form-error></div>
         <div class="mb-3">
             <label asp-for="Profile.Username" class="form-label"></label>
-            <input asp-for="Profile.Username" data-remote-validation class="form-control" autocomplete="username" maxlength="32" aria-describedby="username-help" />
-            <div id="username-help" class="form-text">Up to 32 Latin letters, numbers, or underscores. Your username must be unique.</div>
+            <input asp-for="Profile.Username" data-remote-validation class="form-control" autocomplete="username" maxlength="@UsernameRules.MaxLength" aria-describedby="username-help" />
+            <div id="username-help" class="form-text">Up to @UsernameRules.MaxLength Latin letters, numbers, or underscores. Your username must be unique.</div>
             <span asp-validation-for="Profile.Username" class="text-danger"></span>
         </div>
         <div class="mb-3">

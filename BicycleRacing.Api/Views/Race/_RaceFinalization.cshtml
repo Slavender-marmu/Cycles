@@ -1,7 +1,8 @@
-@model RaceFinalizationModel
+@using BicycleRacing.Services.Models.Dtos
+@model RaceFinalizationInputModel
 
 <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
-@if (ViewData["OwnedClubs"] is IEnumerable<BicycleRacing.Services.Models.ClubSummary> clubs && clubs.Any())
+@if (ViewData["OwnedClubs"] is IEnumerable<ClubSummaryDto> clubs && clubs.Any())
 {
     <label asp-for="ClubId" class="form-label">Audience</label>
     <select asp-for="ClubId" class="form-select mb-3">

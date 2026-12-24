@@ -1,12 +1,12 @@
-namespace BicycleRacing.Services;
+using BicycleRacing.Services.Models.Dtos;
 
-public record ImageUpload(byte[] Data, string ContentType);
+namespace BicycleRacing.Services;
 
 public static class ImageUploadReader
 {
     public const int MaxImageBytes = 4 * 1024 * 1024;
 
-    public static async Task<ImageUpload> ReadAsync(Stream stream, long length)
+    public static async Task<ImageUploadDto> ReadAsync(Stream stream, long length)
     {
         if (length is <= 0 or > MaxImageBytes)
             throw new InvalidDataException("Choose an image up to 4 MB.");

@@ -3,7 +3,8 @@ using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
 using BicycleRacing.Services;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Services.Models.Requests;
+using BicycleRacing.Services.Models.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -28,17 +29,17 @@ public partial class EnterAccountTests
             StartDate = clock.Now.AddDays(1), Organizers = [owner] };
         db.AddRange(race, second, new User { Id = "rider" });
         await db.SaveChangesAsync();
-        Assert.Equal(ClubActionResult.Success, await service.RegisterAsync(second.Id, "rider"));
+        Assert.Equal(ServiceActionResult.Success, await service.RegisterAsync(second.Id, "rider"));
         clock.Now = race.StartDate;
-        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(race.Id, "rider"));
-        Assert.Equal(ClubActionResult.Success, await service.TransitionAsync(race.Id, owner.Id, "finish", default));
+        Assert.Equal(ServiceActionResult.Conflict, await service.RegisterAsync(race.Id, "rider"));
+        Assert.Equal(ServiceActionResult.Success, await service.TransitionAsync(race.Id, owner.Id, "finish", default));
         Assert.Equal(RaceStatus.AwaitingResults, (await service.GetPreviewAsync(race.Id, null))!.Status);
         db.ChangeTracker.Clear();
         var manager = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<User>>();
         Assert.True((await manager.DeleteAsync((await manager.FindByIdAsync(owner.Id))!)).Succeeded);
         Assert.Equal(RaceStatus.Abandoned, (await service.GetPreviewAsync(second.Id, "rider"))!.Status);
-        Assert.Equal(ClubActionResult.Success, await service.ChangeRegistrationAsync(second.Id, "rider", "rider", "withdraw"));
-        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(second.Id, "rider"));
+        Assert.Equal(ServiceActionResult.Success, await service.ChangeRegistrationAsync(second.Id, "rider", "rider", "withdraw"));
+        Assert.Equal(ServiceActionResult.Conflict, await service.RegisterAsync(second.Id, "rider"));
     }
 
     [Fact]
@@ -109,43 +110,43 @@ public partial class EnterAccountTests
         db.AddRange(race, new User { Id = "one" }, new User { Id = "two" }, new User { Id = "three" });
         await db.SaveChangesAsync();
         int id = race.Id;
-        Assert.Equal(ClubActionResult.Success, await service.PublishAsync(id, owner.Id, start.UtcDateTime.AddHours(-4),
+        Assert.Equal(ServiceActionResult.Success, await service.PublishAsync(id, owner.Id, start.UtcDateTime.AddHours(-4),
             start.UtcDateTime.AddHours(-3), null, false, 3, null));
         Assert.Null(await service.GetPreviewAsync(id, null));
         Assert.Equal(RaceStatus.Scheduled, Assert.Single(await service.MyRacesAsync(owner.Id, default)).Status);
         clock.Now = start.AddHours(-4);
         Assert.Equal(RaceStatus.Published, (await service.GetPreviewAsync(id, null))!.Status);
-        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(id, "one"));
+        Assert.Equal(ServiceActionResult.Conflict, await service.RegisterAsync(id, "one"));
         clock.Now = start.AddHours(-3);
         foreach (var user in new[] { "owner", "one", "two", "two" })
-            Assert.Equal(ClubActionResult.Success, await service.RegisterAsync(id, user));
-        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(id, "three"));
-        Assert.Equal(ClubActionResult.Success, await service.ChangeRegistrationAsync(id, "owner", "two", "remove"));
-        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(id, "two"));
-        Assert.Equal(ClubActionResult.Success, await service.RegisterAsync(id, "three"));
+            Assert.Equal(ServiceActionResult.Success, await service.RegisterAsync(id, user));
+        Assert.Equal(ServiceActionResult.Conflict, await service.RegisterAsync(id, "three"));
+        Assert.Equal(ServiceActionResult.Success, await service.ChangeRegistrationAsync(id, "owner", "two", "remove"));
+        Assert.Equal(ServiceActionResult.Conflict, await service.RegisterAsync(id, "two"));
+        Assert.Equal(ServiceActionResult.Success, await service.RegisterAsync(id, "three"));
 
         clock.Now = start;
         Assert.Equal(RaceStatus.InProgress, (await service.GetPreviewAsync(id, null))!.Status);
-        Assert.Equal(ClubActionResult.Conflict, await service.ChangeRegistrationAsync(id, "one", "one", "withdraw"));
+        Assert.Equal(ServiceActionResult.Conflict, await service.ChangeRegistrationAsync(id, "one", "one", "withdraw"));
         clock.Now = start.AddHours(1);
         Assert.Equal(RaceStatus.AwaitingResults, (await service.GetPreviewAsync(id, null))!.Status);
-        var first = new ClubRaceResultInput("one", 9, TimeSpan.FromMinutes(40));
-        var other = new ClubRaceResultInput("three", null, null, FinishStatus.DNF);
-        var organizer = new ClubRaceResultInput("owner", 1, TimeSpan.FromMinutes(30));
-        Assert.Equal(ClubActionResult.InvalidInput, await service.RecordResultsAsync(id, "owner", [first], default));
+        var first = new RaceResultRequest("one", TimeSpan.FromMinutes(40));
+        var other = new RaceResultRequest("three", null, FinishStatus.DNF);
+        var organizer = new RaceResultRequest("owner", TimeSpan.FromMinutes(30));
+        Assert.Equal(ServiceActionResult.InvalidInput, await service.RecordResultsAsync(id, "owner", [first], default));
         Assert.Null(await service.GetStandingsAsync(id, null, default));
-        Assert.Equal(ClubActionResult.Success, await service.RecordResultsAsync(id, "owner", [organizer, first, other], default));
+        Assert.Equal(ServiceActionResult.Success, await service.RecordResultsAsync(id, "owner", [organizer, first, other], default));
         var rows = await service.GetStandingsAsync(id, null, default);
         Assert.Equal(1, rows!.Single(r => r.UserId == "one").Placement);
         Assert.Null(rows!.Single(r => r.UserId == "owner").Placement);
         Assert.Equal(FinishStatus.DNF, rows!.Single(r => r.UserId == "three").Outcome);
         clock.Now = clock.Now.AddHours(47);
-        Assert.Equal(ClubActionResult.Conflict, await service.TransitionAsync(id, "owner", "confirm", default));
-        var correction = new ClubRaceResultInput("three", null, TimeSpan.FromMinutes(35));
-        Assert.Equal(ClubActionResult.Success, await service.RecordResultsAsync(id, "owner", [first, correction, organizer], default));
+        Assert.Equal(ServiceActionResult.Conflict, await service.TransitionAsync(id, "owner", "confirm", default));
+        var correction = new RaceResultRequest("three", TimeSpan.FromMinutes(35));
+        Assert.Equal(ServiceActionResult.Success, await service.RecordResultsAsync(id, "owner", [first, correction, organizer], default));
         clock.Now = clock.Now.AddHours(1);
-        Assert.Equal(ClubActionResult.Conflict, await service.RecordResultsAsync(id, "owner", [first, other, organizer], default));
-        Assert.Equal(ClubActionResult.Success, await service.TransitionAsync(id, "owner", "confirm", default));
+        Assert.Equal(ServiceActionResult.Conflict, await service.RecordResultsAsync(id, "owner", [first, other, organizer], default));
+        Assert.Equal(ServiceActionResult.Success, await service.TransitionAsync(id, "owner", "confirm", default));
         Assert.Equal(RaceStatus.Completed, (await service.GetPreviewAsync(id, null))!.Status);
         Assert.False((await service.GetPreviewAsync(id, "owner"))!.CanEdit);
         Assert.Equal("three", (await service.GetStandingsAsync(id, null, default))!.First().UserId);

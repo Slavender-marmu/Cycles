@@ -7,7 +7,7 @@ using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
 using BicycleRacing.Services;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Services.Models.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -20,6 +20,34 @@ public partial class EnterAccountTests
     {
         public DateTimeOffset Now { get; set; } = now;
         public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task RaceSearchShowsDefaultsAndRestoresFiltersFromTheUrl()
+    {
+        using var app = new AccountApplication();
+        using var client = app.CreateAccountClient();
+        var defaults = await client.GetStringAsync("/Races/Search");
+        Assert.Contains("name=\"search\"", defaults);
+        Assert.Contains("value=\"creationDate\" selected=\"selected\">Creation date</option>", defaults);
+        Assert.Contains("value=\"hostingDate\">Hosting date</option>", defaults);
+        Assert.Contains("value=\"lastUpdated\">Last updated</option>", defaults);
+        Assert.Contains("value=\"participantCount\">Participant count</option>", defaults);
+        Assert.DoesNotMatch("name=\"(difficulty|type)\"[^>]*checked", defaults);
+        foreach (var level in new[] { "Beginner", "Intermediate", "Advanced", "Expert" })
+            Assert.Contains(level, defaults);
+        Assert.DoesNotMatch("name=\"joinable\"[^>]*checked", defaults);
+        Assert.Matches("name=\"upcoming\"[^>]*checked", defaults);
+
+        var filtered = await client.GetStringAsync(
+            "/Races/Search?search=Spring+%26+Fall&orderBy=participantCount&difficulty=1&difficulty=4&type=2&type=3&joinable=true&upcoming=false");
+        Assert.Contains("value=\"Spring &amp; Fall\"", filtered);
+        Assert.Contains("value=\"participantCount\" selected=\"selected\"", filtered);
+        var selectedTags = Regex.Matches(filtered, "name=\"(?:difficulty|type)\"[^>]*checked[^>]*>\\s*([^<]+)</label>")
+            .Select(match => match.Groups[1].Value.Trim());
+        Assert.Equal(new[] { "Beginner", "Expert", "Mountain Bike", "Gravel" }, selectedTags);
+        Assert.Matches("name=\"joinable\"[^>]*checked", filtered);
+        Assert.DoesNotMatch("name=\"upcoming\"[^>]*checked", filtered);
     }
 
     [Fact]
@@ -63,11 +91,11 @@ public partial class EnterAccountTests
         clock.Now = clock.Now.AddMinutes(1);
         Assert.NotNull(await service.GetPreviewAsync(race.Id, null));
         Assert.Single(await service.DiscoverAsync(null));
-        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(race.Id, user.Id));
+        Assert.Equal(ServiceActionResult.Conflict, await service.RegisterAsync(race.Id, user.Id));
         clock.Now = clock.Now.AddHours(2);
-        Assert.Equal(ClubActionResult.Conflict, await service.RegisterAsync(race.Id, user.Id));
+        Assert.Equal(ServiceActionResult.Conflict, await service.RegisterAsync(race.Id, user.Id));
         clock.Now = clock.Now.AddHours(-1);
-        Assert.Equal(ClubActionResult.Success, await service.RegisterAsync(race.Id, user.Id));
+        Assert.Equal(ServiceActionResult.Success, await service.RegisterAsync(race.Id, user.Id));
     }
 
     [Fact]
@@ -87,6 +115,7 @@ public partial class EnterAccountTests
 
         var draft = await organizerClient.GetStringAsync(racePath);
         Assert.Contains("Draft preview", draft);
+        Assert.DoesNotContain("<footer", draft);
         Assert.Contains($"action=\"{publishPath}\"", draft);
         Assert.DoesNotContain("Open road race", await organizerClient.GetStringAsync("/Races"));
         Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync(racePath)).StatusCode);
@@ -125,6 +154,8 @@ public partial class EnterAccountTests
         Assert.Equal(RaceStatus.Published, (await database.Races.AsNoTracking().SingleAsync(race => race.Id == draftRace.Id)).Status);
 
         var discovery = await anonymous.GetStringAsync("/Races");
+        Assert.Contains("href=\"/Races/Search\"", discovery);
+        Assert.Contains("<footer", discovery);
         Assert.Contains($"href=\"{racePath}\"", discovery);
         Assert.Contains("Open road race", discovery);
         Assert.DoesNotContain("Club-only race", discovery);
@@ -134,6 +165,7 @@ public partial class EnterAccountTests
         Assert.Equal(HttpStatusCode.NotFound, (await otherClient.GetAsync($"/Race/{clubRace.Id}")).StatusCode);
 
         var preview = await anonymous.GetStringAsync(racePath);
+        Assert.DoesNotContain("<footer", preview);
         Assert.Contains("Open road race", preview);
         Assert.Contains("Registration Open", preview);
         Assert.DoesNotContain("Draft preview", preview);

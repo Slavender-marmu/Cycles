@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using BicycleRacing.Database.Enums;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 
-namespace BicycleRacing.Api.Models;
+namespace BicycleRacing.Api.Models.InputModels;
 
 public class RaceInputModel : IValidatableObject
 {

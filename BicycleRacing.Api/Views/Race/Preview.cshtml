@@ -1,8 +1,9 @@
 @using BicycleRacing.Database.Enums
 @model RacePreviewViewModel
 @{
-    ViewData["Title"] = Model.Name;
+    ViewData["Title"] = Model.Details.Name;
     ViewData["FullWidth"] = true;
+    ViewData["HideFooter"] = true;
     ViewData["InlineRaceSchedule"] = true;
 }
 
@@ -22,23 +23,19 @@
 
             <div class="race-page-details">
                 <header class="race-page-header">
-                    <h1 id="race-title" class="race-title" data-race-field="name">@Model.Name</h1>
+                    <h1 id="race-title" class="race-title" data-race-field="name">@Model.Details.Name</h1>
                     <div class="race-tags" aria-label="Race tags">
                         <span class="badge bg-secondary race-tag" data-race-field="categoryLabel">@Model.CategoryLabel</span>
                         <span class="badge bg-secondary race-tag" data-race-field="statusLabel">@Model.StatusLabel</span>
                     </div>
+                    @if (Model.Details.Status == RaceStatus.Draft)
+                    {
+                        <p class="small text-muted mt-2 mb-0">Draft preview · Only organizers can view this page.</p>
+                    }
                 </header>
 
                 <partial name="_Registration" model="Model.Details" />
                 <partial name="_RaceDescriptions" model="Model" />
-
-                <footer class="race-page-footer">
-                    @if (Model.Status == RaceStatus.Draft)
-                    {
-                        <p>Draft preview · Only organizers can view this page.</p>
-                    }
-                    <a asp-controller="Home" asp-action="Index">Back to home</a>
-                </footer>
             </div>
         </article>
     </div>
@@ -52,7 +49,7 @@
                     <span class="workspace-save-state" data-save-state role="status" aria-live="polite" aria-atomic="true"></span>
                 </header>
                 <div class="race-editor-scroll">
-                    <form asp-action="Update" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data"
+                    <form asp-action="Update" asp-route-id="@Model.Details.Id" method="post" enctype="multipart/form-data"
                           class="race-form" data-account-form>
                         <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
                         <div data-form-error class="text-danger" role="alert"></div>
@@ -65,7 +62,7 @@
                 </div>
             </div>
         </section>
-        @if (Model.Status == RaceStatus.Draft && Model.ClubId is null)
+        @if (Model.Details.Status == RaceStatus.Draft && Model.Details.ClubId is null)
         {
             <section id="race-finalize-panel" class="race-editor" data-race-panel="finalize" aria-labelledby="race-finalize-title">
                 <div class="race-editor-inner">
@@ -73,8 +70,8 @@
                         <h2 id="race-finalize-title" tabindex="-1">Finalize race</h2>
                     </header>
                     <div class="race-editor-scroll">
-                        <form asp-action="Publish" asp-route-id="@Model.Id" method="post" data-open-finalize="@(ViewData.ContainsKey("Finalize") ? "true" : "false")">
-                            <partial name="_RaceFinalization" model='ViewData["Finalize"] as RaceFinalizationModel ?? new RaceFinalizationModel()' />
+                        <form asp-action="Publish" asp-route-id="@Model.Details.Id" method="post" data-open-finalize="@(ViewData.ContainsKey("Finalize") ? "true" : "false")">
+                            <partial name="_RaceFinalization" model='ViewData["Finalize"] as RaceFinalizationInputModel ?? new RaceFinalizationInputModel()' />
                         </form>
                     </div>
                 </div>

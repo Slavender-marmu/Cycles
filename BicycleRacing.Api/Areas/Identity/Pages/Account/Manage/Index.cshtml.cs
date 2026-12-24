@@ -1,8 +1,10 @@
 using System.Text;
 using System.Text.Encodings.Web;
-using BicycleRacing.Api.Models;
+using BicycleRacing.Api.Models.InputModels;
+using BicycleRacing.Api.Models.ViewModels;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Services;
+using BicycleRacing.Services.Models.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
@@ -155,7 +157,7 @@ public class IndexModel(UserManager<User> userManager, SignInManager<User> signI
         return Saved("Customization saved.", "display-name", profile: await BuildProfileViewAsync(user));
     }
 
-    private async Task<ImageUpload?> ReadImageAsync(IFormFile? file, bool remove, string field)
+    private async Task<ImageUploadDto?> ReadImageAsync(IFormFile? file, bool remove, string field)
     {
         if (file is null) return null;
         if (remove)

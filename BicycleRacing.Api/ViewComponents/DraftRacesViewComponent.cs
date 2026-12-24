@@ -1,4 +1,3 @@
-using BicycleRacing.Api.Models;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Services;
 using Microsoft.AspNetCore.Identity;
@@ -17,8 +16,6 @@ public class DraftRacesViewComponent(RaceService raceService, UserManager<User> 
             return Content(string.Empty);
         }
 
-        var drafts = await raceService.GetDraftsAsync(userId, HttpContext.RequestAborted);
-
-        return View(drafts.Select(race => RacePreviewViewModel.FromDetails(race)).ToList());
+        return View(await raceService.GetDraftsAsync(userId, HttpContext.RequestAborted));
     }
 }

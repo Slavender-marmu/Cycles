@@ -1,5 +1,6 @@
 using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
+using BicycleRacing.Services.Models.Dtos;
 using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Services;
@@ -7,7 +8,7 @@ namespace BicycleRacing.Services;
 public class ProfileImageService(ApplicationDbContext applicationDbContext)
 {
     // Stage changes in the shared context; the caller commits them with the account update.
-    public async Task StageUpdateAsync(string userId, string kind, ImageUpload? upload, bool remove)
+    public async Task StageUpdateAsync(string userId, string kind, ImageUploadDto? upload, bool remove)
     {
         if (upload is null && !remove) return;
         var image = await applicationDbContext.ProfileImages

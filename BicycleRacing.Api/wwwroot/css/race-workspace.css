@@ -50,10 +50,6 @@
     transition-delay: 0s, var(--reveal-duration);
 }
 
-.race-workspace.is-enhanced .race-preview-rail {
-    inset-block-end: var(--race-footer-inset, 0px);
-}
-
 /* Both forms use the same left slot. Only the preview needs a second slot. */
 .race-workspace.is-enhanced .race-edit-rail {
     transition: opacity var(--reveal-duration) var(--reveal-easing), visibility 0s,
@@ -123,7 +119,7 @@ html.race-editor-open {
 .race-workspace.is-enhanced .race-editor {
     position: fixed;
     z-index: 25;
-    inset-block: var(--toolbar-offset, var(--toolbar-height)) var(--race-footer-inset, 0px);
+    inset-block: var(--toolbar-offset, var(--toolbar-height)) 0;
     inset-inline: var(--editor-left, 0px) var(--rail-width);
     container-type: inline-size;
     clip-path: inset(0 100% 0 0);

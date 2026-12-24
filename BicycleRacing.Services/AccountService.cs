@@ -1,7 +1,9 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using BicycleRacing.Database.Entities;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Services.Models.Dtos;
+using BicycleRacing.Services.Models.Requests;
+using BicycleRacing.Services.Models.Results;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.WebUtilities;

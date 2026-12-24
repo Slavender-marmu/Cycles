@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace BicycleRacing.Api.Models;
+namespace BicycleRacing.Api.Models.InputModels;
 
-public sealed class RaceFinalizationModel : IValidatableObject
+public sealed class RaceFinalizationInputModel : IValidatableObject
 {
     public bool SchedulePublish { get; set; }
     public DateTime? PublishAtUtc { get; set; }

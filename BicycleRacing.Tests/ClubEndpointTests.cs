@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Services.Models.Dtos;
+using BicycleRacing.Services.Models.Requests;
+using BicycleRacing.Services.Models.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -33,7 +36,7 @@ public partial class EnterAccountTests
         var directoryPage = await rider.GetStringAsync("/Clubs/Browse");
         Assert.Contains($"href=\"{path}/Page\"", directoryPage);
         Assert.Contains("action=\"/Friends\"", directoryPage);
-        var summary = Assert.Single((await rider.GetFromJsonAsync<List<ClubSummary>>("/Clubs"))!);
+        var summary = Assert.Single((await rider.GetFromJsonAsync<List<ClubSummaryDto>>("/Clubs"))!);
         Assert.Equal(club.Id, summary.Id);
         Assert.Null(summary.MyRole);
         Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(path + "/Members")).StatusCode);
@@ -45,10 +48,10 @@ public partial class EnterAccountTests
         var token = await ClubRequestTokenAsync(rider);
         Assert.Equal(HttpStatusCode.NoContent, await ClubPostAsync(rider, path + "/Join", token));
         Assert.Equal(HttpStatusCode.NoContent, await ClubPostAsync(rider, path + "/Join", token));
-        var details = (await rider.GetFromJsonAsync<ClubSummary>(path))!;
+        var details = (await rider.GetFromJsonAsync<ClubSummaryDto>(path))!;
         Assert.Equal(ClubRole.Member, details.MyRole);
         Assert.Equal(2, details.MemberCount);
-        var roster = (await rider.GetFromJsonAsync<List<ClubMember>>(path + "/Members"))!;
+        var roster = (await rider.GetFromJsonAsync<List<ClubMemberDto>>(path + "/Members"))!;
         Assert.Equal("Club owner", roster[0].DisplayName);
         Assert.Equal(owner.Id, roster[0].UserId);
         var memberPage = await rider.GetStringAsync(path + "/Page");
@@ -82,11 +85,11 @@ public partial class EnterAccountTests
         var token = await ClubRequestTokenAsync(rider);
         var path = $"/Clubs/{club.Id}/Chat";
 
-        var latest = (await rider.GetFromJsonAsync<ClubChatPage>(path))!;
+        var latest = (await rider.GetFromJsonAsync<ClubChatPageResult>(path))!;
         Assert.Equal(50, latest.Messages.Count);
         Assert.True(latest.HasMore);
         Assert.Equal("Message 6", latest.Messages[0].Text);
-        var older = (await rider.GetFromJsonAsync<ClubChatPage>(path + $"?before={latest.Messages[0].Id}"))!;
+        var older = (await rider.GetFromJsonAsync<ClubChatPageResult>(path + $"?before={latest.Messages[0].Id}"))!;
         Assert.False(older.HasMore);
         Assert.Equal("Message 1", older.Messages[0].Text);
         Assert.Equal("Message 5", older.Messages[^1].Text);
@@ -95,7 +98,7 @@ public partial class EnterAccountTests
         Assert.Equal(HttpStatusCode.BadRequest, await ClubPostAsync(rider, path, token, "text", new string('a', 2001)));
         Assert.Equal(HttpStatusCode.NoContent, await ClubPostAsync(rider, path, token, "text", "  <Ready to ride?>  "));
 
-        var updates = (await rider.GetFromJsonAsync<ClubChatPage>(path + $"?after={latest.Messages[^1].Id}"))!;
+        var updates = (await rider.GetFromJsonAsync<ClubChatPageResult>(path + $"?after={latest.Messages[^1].Id}"))!;
         Assert.Equal("<Ready to ride?>", Assert.Single(updates.Messages).Text);
         Assert.Equal(HttpStatusCode.NoContent, await ClubPostAsync(rider, $"/Clubs/{club.Id}/Leave", token));
         Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(path)).StatusCode);
@@ -131,7 +134,7 @@ public partial class EnterAccountTests
         var clubId = club.Id.ToString();
 
         Assert.Equal(HttpStatusCode.Conflict, await ClubPostAsync(owner, clubPath + "/Leave", ownerToken));
-        Assert.Empty((await owner.GetFromJsonAsync<List<ClubRaceSummary>>(clubPath + "/Races"))!);
+        Assert.Empty((await owner.GetFromJsonAsync<List<ClubRaceSummaryDto>>(clubPath + "/Races"))!);
         var ownerPage = await owner.GetStringAsync(clubPath + "/Page");
         Assert.Contains($"action=\"{racePath}/PublishToClub\"", ownerPage);
         Assert.Equal(HttpStatusCode.Forbidden, await ClubPostAsync(rider, racePath + "/PublishToClub", riderToken, "clubId", clubId));
@@ -143,21 +146,24 @@ public partial class EnterAccountTests
         Assert.Equal(HttpStatusCode.NoContent, await ClubPostAsync(rider, clubPath + "/Join", riderToken));
         Assert.Equal(HttpStatusCode.OK, (await rider.GetAsync(racePath)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await rider.GetAsync(racePath + "/Banner")).StatusCode);
-        Assert.True(Assert.Single((await rider.GetFromJsonAsync<List<ClubRaceSummary>>(clubPath + "/Races"))!).CanRegister);
+        Assert.True(Assert.Single((await rider.GetFromJsonAsync<List<ClubRaceSummaryDto>>(clubPath + "/Races"))!).CanRegister);
         Assert.Equal(HttpStatusCode.NoContent, await ClubPostAsync(rider, racePath + "/Register", riderToken));
         Assert.Equal(HttpStatusCode.NoContent, await ClubPostAsync(rider, racePath + "/Register", riderToken));
-        var registered = (await owner.GetFromJsonAsync<List<ClubRaceRider>>(racePath + "/Entrants"))!;
+        var registered = (await owner.GetFromJsonAsync<List<RaceEntrantDto>>(racePath + "/Entrants"))!;
         Assert.Equal(entrant.Id, Assert.Single(registered).UserId);
+        var riderRace = Assert.Single((await rider.GetFromJsonAsync<JsonElement[]>(clubPath + "/Races"))!);
+        Assert.True(riderRace.GetProperty("isRegistered").GetBoolean());
         Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(racePath + "/Entrants")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await rider.GetAsync(racePath + "/Standings")).StatusCode);
 
-        var result = new ClubRaceResultInput(entrant.Id, 1, TimeSpan.FromMinutes(45));
+        var result = new RaceResultRequest(entrant.Id, TimeSpan.FromMinutes(45));
         Assert.Equal(HttpStatusCode.Conflict, await PostClubResultsAsync(owner, racePath, ownerToken, result));
         race.StartDate = DateTimeOffset.UtcNow.AddHours(-1);
         await database.SaveChangesAsync();
-        var closed = Assert.Single((await owner.GetFromJsonAsync<List<ClubRaceSummary>>(clubPath + "/Races"))!);
+        var closed = Assert.Single((await owner.GetFromJsonAsync<List<ClubRaceSummaryDto>>(clubPath + "/Races"))!);
         Assert.Equal(RaceStatus.InProgress, closed.Status);
         Assert.False(closed.CanRegister);
+        Assert.False(closed.IsRegistered);
         Assert.Equal(HttpStatusCode.Conflict, await ClubPostAsync(owner, racePath + "/Register", ownerToken));
         var toolsPage = await owner.GetStringAsync(racePath + "/ClubTools");
         Assert.Contains($"action=\"{racePath}/Results\"", toolsPage);
@@ -168,8 +174,9 @@ public partial class EnterAccountTests
         Assert.Equal(HttpStatusCode.BadRequest, await PostClubResultsAsync(owner, racePath, ownerToken, result with { Time = null }));
         Assert.Equal(HttpStatusCode.BadRequest, await PostClubResultsAsync(owner, racePath, ownerToken, result with { UserId = organizer.Id }));
         Assert.Equal(HttpStatusCode.NoContent, await PostClubResultsAsync(owner, racePath, ownerToken, result));
-        var standings = (await rider.GetFromJsonAsync<List<ClubRaceStanding>>(racePath + "/Standings"))!;
+        var standings = (await rider.GetFromJsonAsync<List<RaceStandingDto>>(racePath + "/Standings"))!;
         Assert.Equal(result.Time, Assert.Single(standings).Time);
+        Assert.Equal(1, standings[0].Placement);
         Assert.Null(standings[0].UserId);
         using var anonymous = app.CreateAccountClient();
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync(racePath + "/Standings")).StatusCode);
@@ -196,7 +203,7 @@ public partial class EnterAccountTests
     }
 
     private static async Task<HttpStatusCode> PostClubResultsAsync(HttpClient client, string racePath, string token,
-        ClubRaceResultInput result)
+        RaceResultRequest result)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, racePath + "/Results")
         {

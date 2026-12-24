@@ -59,7 +59,7 @@
         </main>
     </div>
 
-    @if (!fullScreen)
+    @if (!fullScreen && ViewData["HideFooter"] is not true)
     {
     <footer class="border-top footer text-muted">
         <div class="container">

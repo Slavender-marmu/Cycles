@@ -1,4 +1,4 @@
-namespace BicycleRacing.Api.Models
+namespace BicycleRacing.Api.Models.ViewModels
 {
     public class ErrorViewModel
     {

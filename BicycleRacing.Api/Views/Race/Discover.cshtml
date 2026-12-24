@@ -1,13 +1,14 @@
-@using BicycleRacing.Services.Models
+@using BicycleRacing.Services.Models.Dtos
 @using BicycleRacing.Database.Enums
-@model IReadOnlyList<RaceDiscoveryItem>
+@model IReadOnlyList<RaceDiscoveryItemDto>
 @{
     var mine = ViewData["Mine"] is true;
     ViewData["Title"] = mine ? "My races" : "Races";
 }
 
 <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-3">
-    <h1>@ViewData["Title"]</h1>
+    <h1 class="me-auto">@ViewData["Title"]</h1>
+    <a class="btn btn-outline-primary" asp-action="Search">Search races</a>
     <a class="btn btn-success" asp-action="Edit">Organize a race</a>
 </div>
 @if (Model.Count == 0)

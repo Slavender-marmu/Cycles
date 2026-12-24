@@ -1,4 +1,4 @@
-namespace BicycleRacing.Api.Models;
+namespace BicycleRacing.Api.Models.ViewModels;
 
 public record ProfileViewModel(string Username, string? DisplayName, string? Bio, string? AvatarUrl, string? BannerUrl)
 {

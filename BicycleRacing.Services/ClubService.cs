@@ -1,30 +1,31 @@
 using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Services.Models.Dtos;
+using BicycleRacing.Services.Models.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace BicycleRacing.Services;
 
 public class ClubService(ApplicationDbContext applicationDbContext)
 {
-    public Task<List<ClubSummary>> GetOwnedAsync(string userId, CancellationToken token) =>
+    public Task<List<ClubSummaryDto>> GetOwnedAsync(string userId, CancellationToken token) =>
         Summaries(applicationDbContext.Clubs.Where(c => c.Memberships.Any(m => m.UserId == userId &&
             m.Role == ClubRole.Owner)), userId).ToListAsync(token);
 
-    public Task<List<ClubSummary>> GetDirectoryAsync(string userId, CancellationToken cancellationToken = default) =>
+    public Task<List<ClubSummaryDto>> GetDirectoryAsync(string userId, CancellationToken cancellationToken = default) =>
         Summaries(applicationDbContext.Clubs.OrderBy(club => club.Name).ThenBy(club => club.Id), userId)
             .ToListAsync(cancellationToken);
 
-    public Task<ClubSummary?> GetClubAsync(int clubId, string userId, CancellationToken cancellationToken = default) =>
+    public Task<ClubSummaryDto?> GetClubAsync(int clubId, string userId, CancellationToken cancellationToken = default) =>
         Summaries(applicationDbContext.Clubs.Where(club => club.Id == clubId), userId).SingleOrDefaultAsync(cancellationToken);
 
-    public Task<List<ClubMember>?> GetMembersAsync(int clubId, string userId, CancellationToken cancellationToken = default) =>
+    public Task<List<ClubMemberDto>?> GetMembersAsync(int clubId, string userId, CancellationToken cancellationToken = default) =>
         applicationDbContext.Clubs
             .Where(club => club.Id == clubId && club.Memberships.Any(member => member.UserId == userId))
             .Select(club => club.Memberships
                 .OrderByDescending(member => member.Role).ThenBy(member => member.User.UserName).ThenBy(member => member.UserId)
-                .Select(member => new ClubMember(member.UserId, member.User.DisplayName, member.User.UserName, member.Role))
+                .Select(member => new ClubMemberDto(member.UserId, member.User.DisplayName, member.User.UserName, member.Role))
                 .ToList())
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -32,13 +33,13 @@ public class ClubService(ApplicationDbContext applicationDbContext)
         Memberships(clubId).Where(member => member.UserId == userId).Select(member => (ClubRole?)member.Role)
             .SingleOrDefaultAsync(cancellationToken);
 
-    public async Task<ClubActionResult> JoinAsync(int clubId, string userId, CancellationToken cancellationToken = default)
+    public async Task<ServiceActionResult> JoinAsync(int clubId, string userId, CancellationToken cancellationToken = default)
     {
         if (await GetRoleAsync(clubId, userId, cancellationToken) is not null)
-            return ClubActionResult.Success;
+            return ServiceActionResult.Success;
 
         if (!await CanJoinAsync(clubId, userId, cancellationToken))
-            return ClubActionResult.NotFound;
+            return ServiceActionResult.NotFound;
 
         var membership = new ClubMembership { ClubId = clubId, UserId = userId };
         applicationDbContext.ClubMemberships.Add(membership);
@@ -46,22 +47,22 @@ public class ClubService(ApplicationDbContext applicationDbContext)
         try
         {
             await applicationDbContext.SaveChangesAsync(cancellationToken);
-            return ClubActionResult.Success;
+            return ServiceActionResult.Success;
         }
         catch (DbUpdateException)
         {
             applicationDbContext.Entry(membership).State = EntityState.Detached;
             if (await GetRoleAsync(clubId, userId, cancellationToken) is not null)
-                return ClubActionResult.Success;
+                return ServiceActionResult.Success;
 
             if (!await CanJoinAsync(clubId, userId, cancellationToken))
-                return ClubActionResult.NotFound;
+                return ServiceActionResult.NotFound;
 
             throw;
         }
     }
 
-    public async Task<ClubActionResult> LeaveAsync(int clubId, string userId, CancellationToken cancellationToken = default)
+    public async Task<ServiceActionResult> LeaveAsync(int clubId, string userId, CancellationToken cancellationToken = default)
     {
         var deleted = await Memberships(clubId)
             .Where(member => member.UserId == userId && member.Role == ClubRole.Member)
@@ -73,22 +74,22 @@ public class ClubService(ApplicationDbContext applicationDbContext)
             if (tracked is not null)
                 applicationDbContext.Entry(tracked).State = EntityState.Detached;
 
-            return ClubActionResult.Success;
+            return ServiceActionResult.Success;
         }
 
         if (await GetRoleAsync(clubId, userId, cancellationToken) == ClubRole.Owner)
-            return ClubActionResult.Conflict;
+            return ServiceActionResult.Conflict;
 
         return await applicationDbContext.Clubs.AnyAsync(club => club.Id == clubId, cancellationToken)
-            ? ClubActionResult.Success
-            : ClubActionResult.NotFound;
+            ? ServiceActionResult.Success
+            : ServiceActionResult.NotFound;
     }
 
     private IQueryable<ClubMembership> Memberships(int clubId) =>
         applicationDbContext.ClubMemberships.Where(member => member.ClubId == clubId);
 
-    private static IQueryable<ClubSummary> Summaries(IQueryable<Club> clubs, string userId) =>
-        clubs.Select(club => new ClubSummary(club.Id, club.Name, club.Description, club.Memberships.Count,
+    private static IQueryable<ClubSummaryDto> Summaries(IQueryable<Club> clubs, string userId) =>
+        clubs.Select(club => new ClubSummaryDto(club.Id, club.Name, club.Description, club.Memberships.Count,
             club.Memberships.Where(member => member.UserId == userId).Select(member => (ClubRole?)member.Role).FirstOrDefault()));
 
     private Task<bool> CanJoinAsync(int clubId, string userId, CancellationToken cancellationToken) =>

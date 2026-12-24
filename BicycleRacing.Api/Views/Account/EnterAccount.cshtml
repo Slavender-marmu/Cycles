@@ -20,8 +20,8 @@
 
                 <div class="mb-3">
                     <label asp-for="Signup.Username" class="form-label"></label>
-                    <input asp-for="Signup.Username" data-remote-validation class="form-control" autocomplete="username" maxlength="32" aria-describedby="username-help" />
-                    <div id="username-help" class="form-text">Up to 32 Latin letters, numbers, or underscores.</div>
+                    <input asp-for="Signup.Username" data-remote-validation class="form-control" autocomplete="username" maxlength="@UsernameRules.MaxLength" aria-describedby="username-help" />
+                    <div id="username-help" class="form-text">Up to @UsernameRules.MaxLength Latin letters, numbers, or underscores.</div>
                     <span asp-validation-for="Signup.Username" class="text-danger"></span>
                 </div>
                 <div class="mb-3">

@@ -1,62 +1,32 @@
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
-using BicycleRacing.Database.Enums;
-using BicycleRacing.Services.Models;
+using BicycleRacing.Api.Models.InputModels;
+using BicycleRacing.Services.Models.Dtos;
 
-namespace BicycleRacing.Api.Models;
+namespace BicycleRacing.Api.Models.ViewModels;
 
 public class RacePreviewViewModel
 {
     private const string DateFormat = "dd MMM yyyy, HH:mm";
 
     public required RaceDetailsDto Details { get; init; }
-    public int Id { get; init; }
-    public int? ClubId { get; init; }
-    public string Name { get; init; } = string.Empty;
-
     public string? BannerUrl { get; init; }
-    public string? WhatDescription { get; init; }
-    public string? WhoDescription { get; init; }
-    public string? WhereDescription { get; init; }
-    public string? WhenDescription { get; init; }
     public RaceInputModel? Editor { get; init; }
     public bool OpenEditor { get; init; }
-    public string CategoryLabel => EnumLabel(Category);
-    public string StatusLabel => EnumLabel(Status);
-
-    [EnumDataType(typeof(RaceCategory))]
-    public RaceCategory Category { get; init; }
-
-    [EnumDataType(typeof(RaceStatus))]
-    public RaceStatus Status { get; init; }
+    public string CategoryLabel => EnumLabel(Details.Category);
+    public string StatusLabel => EnumLabel(Details.Status);
 
     [Display(Name = "Starts (UTC)")]
-    [DisplayFormat(DataFormatString = "{0:" + DateFormat + "}")]
-    public DateTimeOffset StartDate { get; init; }
+    public string StartDateLabel => Details.StartDate.UtcDateTime.ToString(DateFormat);
 
     [Display(Name = "Ends (UTC)")]
-    [DisplayFormat(DataFormatString = "{0:" + DateFormat + "}", NullDisplayText = "Not set")]
-    public DateTimeOffset? EndDate { get; init; }
-
-    public string StartDateLabel => StartDate.ToString(DateFormat);
-    public string EndDateLabel => EndDate?.ToString(DateFormat) ?? "Not set";
+    public string EndDateLabel => Details.EndDate?.UtcDateTime.ToString(DateFormat) ?? "Not set";
 
     public static RacePreviewViewModel FromDetails(RaceDetailsDto race, string? bannerUrl = null,
         RaceInputModel? postedEditor = null) => new()
     {
         Details = race,
-        Id = race.Id,
-        ClubId = race.ClubId,
-        Name = race.Name,
         BannerUrl = bannerUrl,
-        WhatDescription = race.WhatDescription,
-        WhoDescription = race.WhoDescription,
-        WhereDescription = race.WhereDescription,
-        WhenDescription = race.WhenDescription,
-        Category = race.Category,
-        Status = race.Status,
-        StartDate = race.StartDate.ToUniversalTime(),
-        EndDate = race.EndDate?.ToUniversalTime(),
         Editor = race.CanEdit ? BuildEditor(race, bannerUrl, postedEditor) : null,
         OpenEditor = postedEditor is not null
     };

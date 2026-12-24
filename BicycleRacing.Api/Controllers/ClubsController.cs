@@ -1,4 +1,4 @@
-using BicycleRacing.Api.Models;
+using BicycleRacing.Api.Models.ViewModels;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
 using BicycleRacing.Services;
