@@ -33,10 +33,15 @@ public class RaceController(RaceService raceService, ClubService clubService, Us
             Difficulty = model.Difficulty,
             Type = model.Type,
             Upcoming = model.Upcoming,
-            Joinable = model.Joinable
+            Joinable = model.Joinable,
+            Page = model.Page,
+            PageSize = model.PageSize
         };
 
-        return View(await raceService.FilterRaceSearchAsync(request, userManager.GetUserId(User), cancellationToken));
+        var results = await raceService.FilterRaceSearchAsync(request, userManager.GetUserId(User), cancellationToken);
+        return Request.Headers["X-Requested-With"] == "XMLHttpRequest"
+            ? PartialView("_SearchResults", results)
+            : View(results);
     }
 
     [HttpGet("Races/Mine")]

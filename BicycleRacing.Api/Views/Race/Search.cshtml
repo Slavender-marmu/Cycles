@@ -2,7 +2,9 @@
 @using BicycleRacing.Database.Enums
 @using BicycleRacing.Services.Models.Dtos
 @using BicycleRacing.Services.Models.Enums
-@model IReadOnlyList<RaceDetailsDto>
+@using BicycleRacing.Services.Models.Requests
+@using BicycleRacing.Services.Models.Results
+@model PaginatedResult<RaceDetailsDto>
 @{
     ViewData["Title"] = "Search races";
     var query = Context.Request.Query;
@@ -21,10 +23,16 @@
 
 <h1 class="mb-3">Search races</h1>
 <form id="race-search" asp-action="Search" method="get" role="search">
+    <input type="hidden" name="page" value="1" />
     <label class="visually-hidden" for="search">Race name</label>
-    <div class="input-group mb-4">
-        <input class="form-control" type="search" id="search" name="search" value="@query["search"]" placeholder="Race name" />
-        <button class="btn btn-primary" type="submit">Search</button>
+    <div class="d-flex align-items-center gap-2 gap-sm-3 mb-4">
+        <div class="input-group">
+            <input class="form-control" type="search" id="search" name="search" value="@query["search"]" placeholder="Race name" />
+            <button class="btn btn-primary" type="submit">Search</button>
+        </div>
+        <label class="text-nowrap" for="pageSize">Per page</label>
+        <input class="form-control w-auto" type="number" id="pageSize" name="pageSize"
+               value="@Model.PageSize" min="1" max="@RaceSearchRequest.MaxPageSize" required />
     </div>
 
     <div class="row g-4">
@@ -77,9 +85,8 @@
             </fieldset>
         </aside>
 
-        <section class="col-md-8 col-lg-9" aria-labelledby="results-title">
-            <h2 class="h5 border-bottom pb-2" id="results-title">Results</h2>
-            <p class="text-muted">Race results will appear here.</p>
+        <section class="col-md-8 col-lg-9" id="race-results" aria-labelledby="results-title" aria-live="polite">
+            <partial name="_SearchResults" model="Model" />
         </section>
     </div>
 </form>
@@ -102,9 +109,49 @@
             formData.set("joinable", searchForm.elements.joinable.checked);
             formData.set("upcoming", searchForm.elements.upcoming.checked);
         });
-        searchForm.querySelector("aside").addEventListener("change", () => {
-            const params = new URLSearchParams(new FormData(searchForm));
-            history.replaceState(null, "", "?" + params);
+
+        const results = document.getElementById("race-results");
+        let timer, pending;
+        function setLoading(loading) {
+            results.inert = loading;
+            results.setAttribute("aria-busy", String(loading));
+        }
+
+        function cancelUpdate() {
+            clearTimeout(timer);
+            pending?.abort();
+            setLoading(false);
+        }
+
+        searchForm.addEventListener("submit", cancelUpdate);
+        searchForm.addEventListener("input", event => {
+            cancelUpdate();
+            if (!searchForm.checkValidity()) return;
+            setLoading(true);
+            const delay = event.target.matches("input[type=search], input[type=number]") ? 350 : 0;
+            timer = setTimeout(updateResults, delay);
         });
+
+        async function updateResults() {
+            const url = new URL(searchForm.action);
+            url.search = new URLSearchParams(new FormData(searchForm));
+            const controller = new AbortController();
+            pending = controller;
+            try {
+                const response = await fetch(url, {
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                    signal: controller.signal
+                });
+                if (!response.ok) throw new Error();
+                const html = await response.text();
+                if (controller.signal.aborted) return;
+                results.innerHTML = html;
+                history.replaceState(null, "", url);
+            } catch {
+                if (!controller.signal.aborted) searchForm.requestSubmit();
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
+            }
+        }
     </script>
 }

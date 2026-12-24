@@ -3,6 +3,7 @@ using BicycleRacing.Database;
 using BicycleRacing.Database.Entities;
 using BicycleRacing.Database.Enums;
 using BicycleRacing.Services.Models.Dtos;
+using BicycleRacing.Services.Models.Enums;
 using BicycleRacing.Services.Models.Requests;
 using BicycleRacing.Services.Models.Results;
 using Microsoft.EntityFrameworkCore;
@@ -314,7 +315,7 @@ public class RaceService(ApplicationDbContext applicationDbContext, TimeProvider
                 s.User == null ? null : s.User.UserName, s.Placement, s.Time, s.Outcome)).ToListAsync(token);
     }
 
-    public async Task<List<RaceDetailsDto>> FilterRaceSearchAsync(
+    public async Task<PaginatedResult<RaceDetailsDto>> FilterRaceSearchAsync(
         RaceSearchRequest searchFilters, string? viewerId, CancellationToken cancellationToken = default)
     {
         var matched = VisibleRaces(viewerId).Where(race => race.Status != RaceStatus.Draft &&
@@ -328,10 +329,20 @@ public class RaceService(ApplicationDbContext applicationDbContext, TimeProvider
 
         var matchedDetails = await RaceDetails(matched, viewerId).ToListAsync(cancellationToken);
 
-        return matchedDetails.Select(race => race.At(timeProvider.GetUtcNow()))
+        var filtered = matchedDetails.Select(race => race.At(timeProvider.GetUtcNow()))
             .Where(race => !searchFilters.Upcoming || race.BeforeStart)
-            .Where(race => !searchFilters.Joinable || race.CanRegister)
-            .ToList();
+            .Where(race => !searchFilters.Joinable || race.CanRegister);
+
+        var ordered = searchFilters.OrderBy switch
+        {
+            RaceSortOrder.HostingDate => filtered.OrderBy(race => race.StartDate).ThenBy(race => race.Id),
+            RaceSortOrder.ParticipantCount => filtered.OrderByDescending(race => race.Confirmed).ThenBy(race => race.Id),
+            _ => filtered.OrderByDescending(race => race.Id)
+        };
+        var pageSize = searchFilters.PageSize > 0
+            ? Math.Min(searchFilters.PageSize, RaceSearchRequest.MaxPageSize)
+            : RaceSearchRequest.DefaultPageSize;
+        return new PaginatedResult<RaceDetailsDto>(ordered.ToList(), searchFilters.Page, pageSize);
     }
 
     // Serialize decisions for the same race before reading the remaining seats.
